@@ -1,6 +1,7 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { InventoryService } from '../inventory/inventory.service';
+import { PaymentsService } from '../payments/payments.service';
 import { OrdersService } from './orders.service';
 import { PrismaService } from '../../common/prisma';
 
@@ -22,6 +23,11 @@ describe('OrdersService', () => {
     reserveInTx: jest.fn(),
   };
 
+  const payments = {
+    createForOrder: jest.fn(),
+    ensurePaymentForOrder: jest.fn(),
+  };
+
   beforeEach(async () => {
     jest.clearAllMocks();
 
@@ -30,6 +36,7 @@ describe('OrdersService', () => {
         OrdersService,
         { provide: PrismaService, useValue: prisma },
         { provide: InventoryService, useValue: inventory },
+        { provide: PaymentsService, useValue: payments },
       ],
     }).compile();
 
@@ -42,6 +49,7 @@ describe('OrdersService', () => {
       customerId: 'customer-a',
       idempotencyKey: 'key-1',
       items: [],
+      payment: null,
     });
 
     await expect(
@@ -57,18 +65,42 @@ describe('OrdersService', () => {
   it('returns existing order for matching idempotency replay', async () => {
     const existing = {
       id: 'order-1',
+      businessId: 'biz-1',
       customerId: 'customer-a',
       idempotencyKey: 'key-1',
+      status: 'AWAITING_PAYMENT',
+      paymentStatus: 'UNPAID',
+      subtotalCents: 1000,
+      deliveryCents: 0,
+      totalCents: 1000,
+      currency: 'GMD',
+      deliveryAddress: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
       items: [],
+      payment: null,
     };
     prisma.order.findUnique.mockResolvedValue(existing);
+    payments.ensurePaymentForOrder.mockResolvedValue({
+      id: 'pay-1',
+      sessionId: 'cos-1',
+      launchUrl: 'https://pay.wave.com/c/cos-1',
+      status: 'PENDING',
+      expiresAt: new Date(Date.now() + 60_000),
+      amountCents: 1000,
+      currency: 'GMD',
+    });
 
     await expect(
       service.checkout('biz-1', {
         customerId: 'customer-a',
         idempotencyKey: 'key-1',
       }),
-    ).resolves.toBe(existing);
+    ).resolves.toMatchObject({
+      id: 'order-1',
+      payment: expect.objectContaining({ sessionId: 'cos-1' }),
+    });
+    expect(payments.ensurePaymentForOrder).toHaveBeenCalled();
   });
 
   it('requires customer to exist before checkout', async () => {
@@ -92,7 +124,7 @@ describe('OrdersService', () => {
     );
     expect(prisma.order.findFirst).toHaveBeenCalledWith({
       where: { id: 'o1', businessId: 'biz-1', customerId: 'c1' },
-      include: { items: true },
+      include: { items: true, payment: true },
     });
   });
 
@@ -103,7 +135,7 @@ describe('OrdersService', () => {
     await expect(service.getForCustomer('biz-1', 'c1')).resolves.toBe(order);
     expect(prisma.order.findFirst).toHaveBeenCalledWith({
       where: { businessId: 'biz-1', customerId: 'c1' },
-      include: { items: true },
+      include: { items: true, payment: true },
       orderBy: { createdAt: 'desc' },
     });
   });

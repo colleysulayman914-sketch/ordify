@@ -86,6 +86,10 @@ jobs:
       WHATSAPP_API_VERSION: v21.0
       AI_PROVIDER: mock
       AI_MAX_TOOL_ROUNDS: 5
+      WAVE_API_KEY: test-mock-token
+      WAVE_WEBHOOK_SECRET: ci-wave-webhook-secret-for-tests!!
+      WAVE_API_BASE_URL: https://api.wave.com
+      PAYMENT_SESSION_TTL_MINUTES: 30
 
     steps:
       - uses: actions/checkout@v7

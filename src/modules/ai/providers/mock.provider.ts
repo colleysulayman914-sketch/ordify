@@ -184,7 +184,9 @@ function formatToolReply(tool: string, result: unknown): string {
       `Status: ${String(result.status ?? '')}`,
       `Payment: ${String(result.paymentStatus ?? '')}`,
       total.length > 0 ? `Total: ${total}` : '',
-      'Payment links will show up once Wave is connected 💳',
+      typeof result.launchUrl === 'string' && result.launchUrl.length > 0
+        ? `Pay here 💳 ${result.launchUrl}`
+        : 'Payment link is not ready yet. Try status in a moment.',
     ]
       .filter((line) => line.length > 0)
       .join('\n');

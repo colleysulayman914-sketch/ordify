@@ -9,6 +9,9 @@ export const SYSTEM_PING_JOB = 'system.ping';
 export const WHATSAPP_QUEUE = 'whatsapp';
 export const WHATSAPP_REPLY_JOB = 'whatsapp.reply';
 
+export const PAYMENTS_QUEUE = 'payments';
+export const PAYMENTS_EXPIRE_JOB = 'payments.expire';
+
 export const BASE_JOB_OPTIONS = {
   attempts: 5,
   backoff: {
