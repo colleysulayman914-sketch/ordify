@@ -1,9 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type {
-  AiProvider,
-  AiTurnInput,
-  AiTurnResult,
-} from '../ai.types';
+import type { AiProvider, AiTurnInput, AiTurnResult } from '../ai.types';
 
 /**
  * Placeholder for a future OpenAI Responses/Chat Completions + tools client.

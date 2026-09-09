@@ -1,9 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type {
-  AiProvider,
-  AiTurnInput,
-  AiTurnResult,
-} from '../ai.types';
+import type { AiProvider, AiTurnInput, AiTurnResult } from '../ai.types';
 
 const HELP = [
   'Hey! I can help you shop here 😊',
@@ -73,9 +69,7 @@ export class MockAiProvider implements AiProvider {
       return { replyText: formatToolReply('getOrderStatus', result) };
     }
 
-    const addMatch = text.match(
-      /^add\s+([0-9a-f-]{36})(?:\s+(\d+))?$/i,
-    );
+    const addMatch = text.match(/^add\s+([0-9a-f-]{36})(?:\s+(\d+))?$/i);
     if (addMatch !== null) {
       const quantity = addMatch[2] !== undefined ? Number(addMatch[2]) : 1;
       const result = await input.executeTool('addToCart', {
@@ -134,7 +128,11 @@ function formatToolReply(tool: string, result: unknown): string {
     return `Oops, that did not work 😕 ${(result as { error: string }).error}`;
   }
 
-  if (tool === 'searchProducts' && isRecord(result) && Array.isArray(result.products)) {
+  if (
+    tool === 'searchProducts' &&
+    isRecord(result) &&
+    Array.isArray(result.products)
+  ) {
     const products = result.products as Array<{
       id?: string;
       name?: string;
@@ -171,7 +169,11 @@ function formatToolReply(tool: string, result: unknown): string {
     return ['Here is your cart 🛒', ...lines].join('\n');
   }
 
-  if (tool === 'createOrder' && isRecord(result) && typeof result.orderId === 'string') {
+  if (
+    tool === 'createOrder' &&
+    isRecord(result) &&
+    typeof result.orderId === 'string'
+  ) {
     const total =
       result.totalCents !== undefined
         ? `${String(result.totalCents)} ${String(result.currency ?? '')}`.trim()
@@ -188,7 +190,11 @@ function formatToolReply(tool: string, result: unknown): string {
       .join('\n');
   }
 
-  if (tool === 'getOrderStatus' && isRecord(result) && typeof result.orderId === 'string') {
+  if (
+    tool === 'getOrderStatus' &&
+    isRecord(result) &&
+    typeof result.orderId === 'string'
+  ) {
     const total =
       result.totalCents !== undefined
         ? `${String(result.totalCents)} ${String(result.currency ?? '')}`.trim()
@@ -204,7 +210,11 @@ function formatToolReply(tool: string, result: unknown): string {
       .join('\n');
   }
 
-  if (tool === 'requestHumanSupport' && isRecord(result) && result.handedOff === true) {
+  if (
+    tool === 'requestHumanSupport' &&
+    isRecord(result) &&
+    result.handedOff === true
+  ) {
     return typeof result.message === 'string'
       ? result.message
       : 'All set 🙌 Someone from the team will jump in and chat with you soon.';
@@ -216,7 +226,11 @@ function formatToolReply(tool: string, result: unknown): string {
       : 'That is not ready yet 🚧 Want help with products or your cart instead?';
   }
 
-  if (tool === 'addToCart' || tool === 'removeFromCart' || tool === 'updateCartQuantity') {
+  if (
+    tool === 'addToCart' ||
+    tool === 'removeFromCart' ||
+    tool === 'updateCartQuantity'
+  ) {
     return formatToolReply('getCart', result);
   }
 

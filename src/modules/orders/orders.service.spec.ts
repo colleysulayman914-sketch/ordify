@@ -87,9 +87,9 @@ describe('OrdersService', () => {
     const order = { id: 'o1', customerId: 'c1', items: [] };
     prisma.order.findFirst.mockResolvedValue(order);
 
-    await expect(
-      service.getForCustomer('biz-1', 'c1', 'o1'),
-    ).resolves.toBe(order);
+    await expect(service.getForCustomer('biz-1', 'c1', 'o1')).resolves.toBe(
+      order,
+    );
     expect(prisma.order.findFirst).toHaveBeenCalledWith({
       where: { id: 'o1', businessId: 'biz-1', customerId: 'c1' },
       include: { items: true },

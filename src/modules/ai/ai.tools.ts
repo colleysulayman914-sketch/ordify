@@ -162,8 +162,7 @@ export class CommerceToolsService {
 
     switch (name) {
       case 'searchProducts': {
-        const query =
-          typeof obj.query === 'string' ? obj.query : undefined;
+        const query = typeof obj.query === 'string' ? obj.query : undefined;
         const products = await this.products.search({
           businessId: ctx.businessId,
           query,
@@ -323,10 +322,7 @@ export class CommerceToolsService {
   }
 }
 
-function requireString(
-  obj: Record<string, unknown>,
-  key: string,
-): string {
+function requireString(obj: Record<string, unknown>, key: string): string {
   const value = obj[key];
   if (typeof value !== 'string' || value.length === 0) {
     throw new HttpException(`Missing or invalid ${key}.`, 400);
@@ -334,10 +330,7 @@ function requireString(
   return value;
 }
 
-function requirePositiveInt(
-  obj: Record<string, unknown>,
-  key: string,
-): number {
+function requirePositiveInt(obj: Record<string, unknown>, key: string): number {
   const value = obj[key];
   const n = typeof value === 'number' ? value : Number(value);
   if (!Number.isInteger(n) || n < 1) {

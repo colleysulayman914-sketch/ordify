@@ -96,7 +96,9 @@ describe('CommerceToolsService', () => {
   });
 
   it('maps HttpException to error object', async () => {
-    products.get.mockRejectedValue(new HttpException('Product not found.', 404));
+    products.get.mockRejectedValue(
+      new HttpException('Product not found.', 404),
+    );
     const result = await service.execute(
       'getProductDetails',
       { productId: 'missing' },

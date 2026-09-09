@@ -182,15 +182,18 @@ export class WhatsAppService {
     });
 
     return recent.some((message) => {
-      if (message.rawPayload === null || typeof message.rawPayload !== 'object') {
+      if (
+        message.rawPayload === null ||
+        typeof message.rawPayload !== 'object'
+      ) {
         return false;
       }
       if (Array.isArray(message.rawPayload)) {
         return false;
       }
       return (
-        (message.rawPayload as { inboundMessageId?: string }).inboundMessageId ===
-        data.inboundMessageId
+        (message.rawPayload as { inboundMessageId?: string })
+          .inboundMessageId === data.inboundMessageId
       );
     });
   }
