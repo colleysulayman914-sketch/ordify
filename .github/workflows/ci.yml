@@ -80,6 +80,10 @@ jobs:
       REDIS_PORT: 6379
       JWT_SECRET: ci-only-change-me-commerce-api-jwt-secret!!
       JWT_EXPIRES_IN: 7d
+      WHATSAPP_VERIFY_TOKEN: ci-whatsapp-verify-token
+      WHATSAPP_APP_SECRET: ci-whatsapp-app-secret-for-tests!!
+      WHATSAPP_ACCESS_TOKEN: test-mock-token
+      WHATSAPP_API_VERSION: v21.0
 
     steps:
       - uses: actions/checkout@v7

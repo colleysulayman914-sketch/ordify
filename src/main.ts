@@ -8,7 +8,10 @@ import { APP_CONFIG, logStartupBanner, type AppConfig } from './common/config';
 import { NEST_LOGGER, type NestPinoLogger } from './common/logging';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  const app = await NestFactory.create(AppModule, {
+    bufferLogs: true,
+    rawBody: true,
+  });
 
   const config = app.get<AppConfig>(APP_CONFIG);
   const logger = app.get<NestPinoLogger>(NEST_LOGGER);

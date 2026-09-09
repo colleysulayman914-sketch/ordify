@@ -6,6 +6,8 @@ export {
   REDIS_CLIENT,
   SYSTEM_PING_JOB,
   SYSTEM_QUEUE,
+  WHATSAPP_QUEUE,
+  WHATSAPP_REPLY_JOB,
 } from './queue.constants';
 export {
   classifyJobError,

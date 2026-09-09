@@ -34,7 +34,7 @@ describe('Smoke (e2e)', () => {
       imports: [AppModule],
     }).compile();
 
-    app = moduleFixture.createNestApplication();
+    app = moduleFixture.createNestApplication({ rawBody: true });
     configureHttpEdge(app, app.get<AppConfig>(APP_CONFIG));
     await app.init();
 
@@ -47,6 +47,22 @@ describe('Smoke (e2e)', () => {
 
   it('boots the full AppModule', () => {
     expect(app).toBeDefined();
+  });
+
+  it('verifies WhatsApp webhook challenge when configured', async () => {
+    const verifyToken = process.env.WHATSAPP_VERIFY_TOKEN;
+    if (verifyToken === undefined || verifyToken.length === 0) {
+      return;
+    }
+
+    await request(app.getHttpServer())
+      .get('/v1/whatsapp/webhook')
+      .query({
+        'hub.mode': 'subscribe',
+        'hub.verify_token': verifyToken,
+        'hub.challenge': 'smoke-challenge',
+      })
+      .expect(200, 'smoke-challenge');
   });
 
   it('serves GET /v1/health', async () => {

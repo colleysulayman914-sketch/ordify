@@ -6,6 +6,9 @@ export const REDIS_CLIENT = Symbol('REDIS_CLIENT');
 export const SYSTEM_QUEUE = 'system';
 export const SYSTEM_PING_JOB = 'system.ping';
 
+export const WHATSAPP_QUEUE = 'whatsapp';
+export const WHATSAPP_REPLY_JOB = 'whatsapp.reply';
+
 export const BASE_JOB_OPTIONS = {
   attempts: 5,
   backoff: {
