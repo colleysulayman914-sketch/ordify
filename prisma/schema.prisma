@@ -74,6 +74,15 @@ enum PaymentSessionStatus {
   @@map("payment_session_status")
 }
 
+enum SubscriptionStatus {
+  PENDING
+  ACTIVE
+  EXPIRED
+  CANCELLED
+
+  @@map("subscription_status")
+}
+
 enum InventoryTxnType {
   ADJUSTMENT
   RESERVE
@@ -136,6 +145,7 @@ model Business {
   orders        Order[]
   payments      Payment[]
   conversations Conversation[]
+  subscription  BusinessSubscription?
 
   @@map("businesses")
 }
@@ -367,4 +377,42 @@ model Payment {
 
   @@index([status, expiresAt], map: "payments_status_expires_idx")
   @@map("payments")
+}
+
+model BusinessSubscription {
+  id                 String             @id @db.Uuid
+  businessId         String             @unique @map("business_id") @db.Uuid
+  status             SubscriptionStatus @default(PENDING)
+  amountCents        Int                @map("amount_cents")
+  currency           String             @db.VarChar(3)
+  currentPeriodStart DateTime?          @map("current_period_start") @db.Timestamptz(6)
+  currentPeriodEnd   DateTime?          @map("current_period_end") @db.Timestamptz(6)
+  createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business Business              @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  payments SubscriptionPayment[]
+
+  @@map("business_subscriptions")
+}
+
+model SubscriptionPayment {
+  id              String               @id @db.Uuid
+  businessId      String               @map("business_id") @db.Uuid
+  subscriptionId  String               @map("subscription_id") @db.Uuid
+  sessionId       String?              @unique @map("session_id") @db.VarChar(128)
+  clientReference String               @unique @map("client_reference") @db.VarChar(255)
+  launchUrl       String?              @map("launch_url") @db.VarChar(2048)
+  amountCents     Int                  @map("amount_cents")
+  currency        String               @db.VarChar(3)
+  status          PaymentSessionStatus @default(PENDING)
+  webhookEventId  String?              @unique @map("webhook_event_id") @db.VarChar(128)
+  expiresAt       DateTime             @map("expires_at") @db.Timestamptz(6)
+  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  subscription BusinessSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@index([status, expiresAt], map: "subscription_payments_status_expires_idx")
+  @@map("subscription_payments")
 }

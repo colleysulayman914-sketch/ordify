@@ -125,6 +125,9 @@ Platform / System
 - WhatsApp Business Platform (Cloud API) integration.
 - AI agent with a constrained tool-calling architecture (no direct DB access).
 - Backend validation layer for every AI-generated request.
+- Platform SaaS billing: businesses pay a monthly subscription (Wave Checkout,
+  default 999 GMD/month) before accessing commerce features (dashboard APIs
+  and WhatsApp AI). No free trial.
 - Payment provider integration (e.g., Wave Checkout) with webhook-based
   verification.
 - Transactional inventory updates (reservation on checkout, release on
@@ -141,7 +144,8 @@ Platform / System
 - Advanced fraud detection.
 - Large-scale multilingual or Gambian-language conversational support.
 - Customer loyalty programs, discount codes, promotional campaigns.
-- Subscription-based ordering.
+- Subscription-based ordering for customers (distinct from platform SaaS billing
+  for businesses, which is in scope).
 - Multi-vendor marketplace functionality.
   (These items are listed as candidate future enhancements.)
 

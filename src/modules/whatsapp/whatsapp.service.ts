@@ -18,6 +18,7 @@ import { PrismaService } from '../../common/prisma';
 import { WHATSAPP_QUEUE, WHATSAPP_REPLY_JOB } from '../../common/queue';
 import { AiOrchestrator } from '../ai/ai.orchestrator';
 import { CustomersService } from '../customers/customers.service';
+import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import { WhatsAppClient } from './whatsapp.client';
 import {
   normalizeWhatsAppPhone,
@@ -45,6 +46,7 @@ export class WhatsAppService {
     private readonly customers: CustomersService,
     private readonly client: WhatsAppClient,
     private readonly ai: AiOrchestrator,
+    private readonly subscriptions: SubscriptionsService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     @InjectQueue(WHATSAPP_QUEUE) private readonly queue: Queue,
   ) {}
@@ -127,6 +129,10 @@ export class WhatsAppService {
         { conversationId: data.conversationId },
         'Conversation missing for WhatsApp reply job',
       );
+      return;
+    }
+
+    if (!(await this.subscriptions.isActive(conversation.businessId))) {
       return;
     }
 
@@ -265,6 +271,16 @@ export class WhatsAppService {
       throw error;
     }
 
+    if (!(await this.subscriptions.isActive(input.businessId))) {
+      await this.sendShopUnavailableReply({
+        phoneNumberId: input.phoneNumberId,
+        to: phone,
+        conversationId: conversation.id,
+        inboundMessageId: created.id,
+      });
+      return;
+    }
+
     const job: WhatsAppReplyJobData = {
       conversationId: conversation.id,
       inboundMessageId: created.id,
@@ -277,6 +293,53 @@ export class WhatsAppService {
     // Deterministic path for CI/mock token — still exercises send + persistence.
     if (this.config.WHATSAPP_ACCESS_TOKEN === 'test-mock-token') {
       await this.sendAiReply(job);
+    }
+  }
+
+  private async sendShopUnavailableReply(input: {
+    phoneNumberId: string;
+    to: string;
+    conversationId: string;
+    inboundMessageId: string;
+  }): Promise<void> {
+    const body =
+      'This shop is temporarily unavailable. Please try again later.';
+
+    if (
+      this.config.WHATSAPP_ACCESS_TOKEN === undefined ||
+      this.config.WHATSAPP_ACCESS_TOKEN.length === 0
+    ) {
+      return;
+    }
+
+    try {
+      const sent = await this.client.sendText({
+        phoneNumberId: input.phoneNumberId,
+        to: input.to,
+        body,
+      });
+
+      await this.prisma.message.create({
+        data: {
+          id: newId(),
+          conversationId: input.conversationId,
+          direction: MessageDirection.OUTBOUND,
+          waMessageId: sent.waMessageId,
+          type: MessageType.TEXT,
+          body,
+          rawPayload: {
+            subscriptionBlocked: true,
+            inboundMessageId: input.inboundMessageId,
+          },
+        },
+      });
+    } catch (error) {
+      this.logger.warn(
+        {
+          err: error instanceof Error ? error.message : String(error),
+        },
+        'Failed to send shop unavailable WhatsApp reply',
+      );
     }
   }
 

@@ -14,12 +14,13 @@ import { BusinessRole } from '../../generated/prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
+import { ActiveSubscriptionGuard } from '../subscriptions/active-subscription.guard';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { ProductsService } from './products.service';
 
 @Controller('businesses/:businessId/products')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, ActiveSubscriptionGuard, RolesGuard)
 export class ProductsController {
   constructor(private readonly products: ProductsService) {}
 

@@ -9,6 +9,7 @@ import { PrismaService } from './../src/common/prisma';
 import { PaymentsService } from './../src/modules/payments/payments.service';
 import { WaveClient } from './../src/modules/payments/wave.client';
 import { signWaveWebhook } from './../src/modules/payments/wave.signature';
+import { activateSubscriptionForBusiness } from './helpers/activate-subscription';
 
 const WEBHOOK_SECRET =
   process.env.WAVE_WEBHOOK_SECRET ?? 'ci-wave-webhook-secret-for-tests!!';
@@ -61,6 +62,13 @@ describe('Wave payments (e2e)', () => {
       where: { id: businessId },
       data: { whatsappPhoneNumberId: `wa-phone-${Date.now()}` },
     });
+
+    await activateSubscriptionForBusiness(
+      app,
+      businessId,
+      accessToken,
+      WEBHOOK_SECRET,
+    );
 
     const product = await request(app.getHttpServer())
       .post(`/v1/businesses/${businessId}/products`)

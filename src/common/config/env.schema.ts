@@ -65,6 +65,15 @@ export const envSchema = z.object({
   WAVE_ERROR_URL: optionalText,
   PAYMENT_SESSION_TTL_MINUTES: z.coerce.number().int().positive().default(30),
 
+  SUBSCRIPTION_PRICE_CENTS: z.coerce.number().int().positive().default(99900),
+  SUBSCRIPTION_CURRENCY: z.string().length(3).default('GMD'),
+  SUBSCRIPTION_PERIOD_DAYS: z.coerce.number().int().positive().default(30),
+  SUBSCRIPTION_CHECKOUT_TTL_MINUTES: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(60),
+
   SENTRY_DSN: optionalWith(z.url()),
 });
 

@@ -11,11 +11,12 @@ import { BusinessRole } from '../../generated/prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
+import { ActiveSubscriptionGuard } from '../subscriptions/active-subscription.guard';
 import { AdjustStockDto } from './dto/adjust-stock.dto';
 import { InventoryService } from './inventory.service';
 
 @Controller('businesses/:businessId/products/:productId/inventory')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, ActiveSubscriptionGuard, RolesGuard)
 export class InventoryController {
   constructor(private readonly inventory: InventoryService) {}
 

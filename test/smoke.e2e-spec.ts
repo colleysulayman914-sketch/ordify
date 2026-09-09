@@ -11,6 +11,10 @@ import {
   SYSTEM_PING_JOB,
   SYSTEM_QUEUE,
 } from './../src/common/queue';
+import { activateSubscriptionForBusiness } from './helpers/activate-subscription';
+
+const WEBHOOK_SECRET =
+  process.env.WAVE_WEBHOOK_SECRET ?? 'ci-wave-webhook-secret-for-tests!!';
 
 /**
  * Smoke — does the full stack come up?
@@ -30,6 +34,9 @@ describe('Smoke (e2e)', () => {
   let customerId: string;
 
   beforeAll(async () => {
+    process.env.WAVE_API_KEY = process.env.WAVE_API_KEY ?? 'test-mock-token';
+    process.env.WAVE_WEBHOOK_SECRET = WEBHOOK_SECRET;
+
     const moduleFixture = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -107,6 +114,13 @@ describe('Smoke (e2e)', () => {
 
     expect(res.body.id).toEqual(expect.any(String));
     businessId = res.body.id as string;
+
+    await activateSubscriptionForBusiness(
+      app,
+      businessId,
+      accessToken,
+      WEBHOOK_SECRET,
+    );
   });
 
   it('creates a product with stock', async () => {

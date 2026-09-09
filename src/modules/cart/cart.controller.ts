@@ -14,12 +14,13 @@ import { BusinessRole } from '../../generated/prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
+import { ActiveSubscriptionGuard } from '../subscriptions/active-subscription.guard';
 import { CartService } from './cart.service';
 import { AddCartItemDto } from './dto/add-cart-item.dto';
 import { UpdateCartItemDto } from './dto/update-cart-item.dto';
 
 @Controller('businesses/:businessId/cart')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, ActiveSubscriptionGuard, RolesGuard)
 @Roles(BusinessRole.OWNER, BusinessRole.STAFF)
 export class CartController {
   constructor(private readonly cart: CartService) {}

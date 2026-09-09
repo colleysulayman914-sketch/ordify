@@ -1,0 +1,96 @@
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { AppModule } from './../src/app.module';
+import { APP_CONFIG, type AppConfig } from './../src/common/config';
+import { configureHttpEdge } from './../src/common/http';
+import { activateSubscriptionForBusiness } from './helpers/activate-subscription';
+
+const WEBHOOK_SECRET =
+  process.env.WAVE_WEBHOOK_SECRET ?? 'ci-wave-webhook-secret-for-tests!!';
+
+describe('Platform subscriptions (e2e)', () => {
+  let app: INestApplication;
+  let accessToken: string;
+  let businessId: string;
+
+  beforeAll(async () => {
+    process.env.WAVE_API_KEY = process.env.WAVE_API_KEY ?? 'test-mock-token';
+    process.env.WAVE_WEBHOOK_SECRET = WEBHOOK_SECRET;
+    process.env.SUBSCRIPTION_PRICE_CENTS =
+      process.env.SUBSCRIPTION_PRICE_CENTS ?? '99900';
+
+    const moduleFixture = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+
+    app = moduleFixture.createNestApplication({ rawBody: true });
+    configureHttpEdge(app, app.get<AppConfig>(APP_CONFIG));
+    await app.init();
+
+    const email = `sub-${Date.now()}@example.com`;
+    const register = await request(app.getHttpServer())
+      .post('/v1/auth/register')
+      .send({ email, password: 'password123', name: 'Sub Tester' })
+      .expect(201);
+    accessToken = register.body.accessToken as string;
+
+    const business = await request(app.getHttpServer())
+      .post('/v1/businesses')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({
+        name: 'Sub Shop',
+        slug: `sub-shop-${Date.now()}`,
+      })
+      .expect(201);
+    businessId = business.body.id as string;
+    expect(business.body.subscription.checkoutRequired).toBe(true);
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('blocks product creation without active subscription', async () => {
+    await request(app.getHttpServer())
+      .post(`/v1/businesses/${businessId}/products`)
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({
+        name: 'Blocked Widget',
+        priceCents: 1000,
+        sku: `BLK-${Date.now()}`,
+        initialAvailable: 1,
+      })
+      .expect(403);
+  });
+
+  it('activates subscription via Wave checkout webhook', async () => {
+    await activateSubscriptionForBusiness(
+      app,
+      businessId,
+      accessToken,
+      WEBHOOK_SECRET,
+    );
+
+    const status = await request(app.getHttpServer())
+      .get(`/v1/businesses/${businessId}/subscription`)
+      .set('Authorization', `Bearer ${accessToken}`)
+      .expect(200);
+
+    expect(status.body.active).toBe(true);
+    expect(status.body.checkoutRequired).toBe(false);
+  });
+
+  it('allows product creation after subscription is active', async () => {
+    await request(app.getHttpServer())
+      .post(`/v1/businesses/${businessId}/products`)
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({
+        name: 'Allowed Widget',
+        priceCents: 1000,
+        sku: `OK-${Date.now()}`,
+        initialAvailable: 1,
+      })
+      .expect(201);
+  });
+});
