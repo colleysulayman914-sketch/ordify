@@ -8,6 +8,8 @@ export {
   SYSTEM_QUEUE,
   WHATSAPP_QUEUE,
   WHATSAPP_REPLY_JOB,
+  PAYMENTS_QUEUE,
+  PAYMENTS_EXPIRE_JOB,
 } from './queue.constants';
 export {
   classifyJobError,

@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import {
@@ -12,13 +13,49 @@ import {
 import { newId } from '../../common/ids';
 import { PrismaService } from '../../common/prisma';
 import { InventoryService } from '../inventory/inventory.service';
+import { PaymentsService } from '../payments/payments.service';
+import type { PaymentLinkSummary } from '../payments/wave.types';
 import type { CheckoutDto } from './dto/checkout.dto';
+
+type OrderItemRow = {
+  id: string;
+  orderId: string;
+  productId: string;
+  productName: string;
+  quantity: number;
+  unitPriceCents: number;
+  lineTotalCents: number;
+};
+
+type CheckoutOrder = {
+  id: string;
+  businessId: string;
+  customerId: string;
+  status: OrderStatus;
+  paymentStatus: PaymentStatus;
+  subtotalCents: number;
+  deliveryCents: number;
+  totalCents: number;
+  currency: string;
+  deliveryAddress: string | null;
+  idempotencyKey: string;
+  createdAt: Date;
+  updatedAt: Date;
+  items: OrderItemRow[];
+};
+
+export type CheckoutResult = CheckoutOrder & {
+  payment: PaymentLinkSummary | null;
+};
 
 @Injectable()
 export class OrdersService {
+  private readonly logger = new Logger(OrdersService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly inventory: InventoryService,
+    private readonly payments: PaymentsService,
   ) {}
 
   /**
@@ -33,7 +70,7 @@ export class OrdersService {
     if (orderId !== undefined && orderId.length > 0) {
       const order = await this.prisma.order.findFirst({
         where: { id: orderId, businessId, customerId },
-        include: { items: true },
+        include: { items: true, payment: true },
       });
       if (order === null) {
         throw new NotFoundException('Order not found.');
@@ -43,7 +80,7 @@ export class OrdersService {
 
     const latest = await this.prisma.order.findFirst({
       where: { businessId, customerId },
-      include: { items: true },
+      include: { items: true, payment: true },
       orderBy: { createdAt: 'desc' },
     });
     if (latest === null) {
@@ -52,7 +89,10 @@ export class OrdersService {
     return latest;
   }
 
-  async checkout(businessId: string, dto: CheckoutDto) {
+  async checkout(
+    businessId: string,
+    dto: CheckoutDto,
+  ): Promise<CheckoutResult> {
     const existing = await this.prisma.order.findUnique({
       where: {
         businessId_idempotencyKey: {
@@ -60,7 +100,7 @@ export class OrdersService {
           idempotencyKey: dto.idempotencyKey,
         },
       },
-      include: { items: true },
+      include: { items: true, payment: true },
     });
     if (existing !== null) {
       if (existing.customerId !== dto.customerId) {
@@ -68,7 +108,7 @@ export class OrdersService {
           'Idempotency key already used for a different customer.',
         );
       }
-      return existing;
+      return this.asCheckoutResult(existing, businessId);
     }
 
     const customer = await this.prisma.customer.findUnique({
@@ -78,8 +118,9 @@ export class OrdersService {
       throw new NotFoundException('Customer not found.');
     }
 
+    let order: CheckoutOrder;
     try {
-      return await this.prisma.$transaction(
+      order = await this.prisma.$transaction(
         async (tx) => {
           const locked = await tx.$queryRaw<{ id: string }[]>`
             SELECT id FROM carts
@@ -114,19 +155,14 @@ export class OrdersService {
             throw new BadRequestException('Cart contains mixed currencies.');
           }
 
-          for (const item of cart.items) {
-            const { product } = item;
-            if (!product.active) {
-              throw new BadRequestException(
-                `Product ${product.name} is not active.`,
-              );
-            }
-            if (product.inventory === null) {
-              throw new NotFoundException(
-                `Inventory missing for ${product.name}.`,
-              );
-            }
-          }
+          await this.inventory.assertAvailableForOrderItems(
+            businessId,
+            cart.items.map((item) => ({
+              productId: item.productId,
+              quantity: item.quantity,
+            })),
+            tx,
+          );
 
           const subtotalCents = cart.items.reduce(
             (sum, item) => sum + item.product.priceCents * item.quantity,
@@ -137,7 +173,7 @@ export class OrdersService {
           const currency = cart.items[0]?.product.currency ?? 'GMD';
           const cartItemIds = cart.items.map((item) => item.id);
 
-          const order = await tx.order.create({
+          const created = await tx.order.create({
             data: {
               id: newId(),
               businessId,
@@ -176,7 +212,7 @@ export class OrdersService {
             where: { id: { in: cartItemIds } },
           });
 
-          return order;
+          return created;
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       );
@@ -192,7 +228,7 @@ export class OrdersService {
               idempotencyKey: dto.idempotencyKey,
             },
           },
-          include: { items: true },
+          include: { items: true, payment: true },
         });
         if (again !== null) {
           if (again.customerId !== dto.customerId) {
@@ -200,10 +236,134 @@ export class OrdersService {
               'Idempotency key already used for a different customer.',
             );
           }
-          return again;
+          return this.asCheckoutResult(again, businessId);
         }
       }
       throw error;
     }
+
+    let payment: PaymentLinkSummary | null = null;
+    try {
+      payment = await this.payments.ensurePaymentForOrder({
+        id: order.id,
+        businessId: order.businessId,
+        customerId: order.customerId,
+        totalCents: order.totalCents,
+        currency: order.currency,
+        status: order.status,
+        paymentStatus: order.paymentStatus,
+        items: order.items.map((item) => ({
+          productId: item.productId,
+          quantity: item.quantity,
+        })),
+      });
+    } catch (error) {
+      this.logger.warn(
+        {
+          orderId: order.id,
+          err: error instanceof Error ? error.message : String(error),
+        },
+        'Payment session not created after checkout',
+      );
+    }
+
+    const refreshed = await this.prisma.order.findUniqueOrThrow({
+      where: { id: order.id },
+      include: { items: true },
+    });
+
+    return {
+      ...refreshed,
+      payment,
+    };
+  }
+
+  private async asCheckoutResult(
+    order: {
+      id: string;
+      businessId: string;
+      customerId: string;
+      status: OrderStatus;
+      paymentStatus: PaymentStatus;
+      subtotalCents: number;
+      deliveryCents: number;
+      totalCents: number;
+      currency: string;
+      deliveryAddress: string | null;
+      idempotencyKey: string;
+      createdAt: Date;
+      updatedAt: Date;
+      items: OrderItemRow[];
+      payment?: {
+        id: string;
+        sessionId: string | null;
+        launchUrl: string | null;
+        status: string;
+        expiresAt: Date;
+        amountCents: number;
+        currency: string;
+      } | null;
+    },
+    businessId: string,
+  ): Promise<CheckoutResult> {
+    let summary: PaymentLinkSummary | null =
+      order.payment === undefined || order.payment === null
+        ? null
+        : {
+            id: order.payment.id,
+            sessionId: order.payment.sessionId,
+            launchUrl: order.payment.launchUrl,
+            status: order.payment.status,
+            expiresAt: order.payment.expiresAt,
+            amountCents: order.payment.amountCents,
+            currency: order.payment.currency,
+          };
+
+    if (order.status === OrderStatus.AWAITING_PAYMENT) {
+      try {
+        const ensured = await this.payments.ensurePaymentForOrder({
+          id: order.id,
+          businessId,
+          customerId: order.customerId,
+          totalCents: order.totalCents,
+          currency: order.currency,
+          status: order.status,
+          paymentStatus: order.paymentStatus,
+          items: order.items.map((item) => ({
+            productId: item.productId,
+            quantity: item.quantity,
+          })),
+        });
+        if (ensured !== null) {
+          summary = ensured;
+        }
+      } catch (error) {
+        this.logger.warn(
+          {
+            orderId: order.id,
+            err: error instanceof Error ? error.message : String(error),
+          },
+          'Payment session not ensured on checkout replay',
+        );
+      }
+    }
+
+    return {
+      id: order.id,
+      businessId: order.businessId,
+      customerId: order.customerId,
+      status: order.status,
+      paymentStatus: order.paymentStatus,
+      subtotalCents: order.subtotalCents,
+      deliveryCents: order.deliveryCents,
+      totalCents: order.totalCents,
+      currency: order.currency,
+      deliveryAddress: order.deliveryAddress,
+      idempotencyKey: order.idempotencyKey,
+      createdAt: order.createdAt,
+      updatedAt: order.updatedAt,
+      items: order.items,
+      payment: summary,
+    };
   }
 }

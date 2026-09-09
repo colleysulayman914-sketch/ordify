@@ -188,6 +188,10 @@ describe('Smoke (e2e)', () => {
 
     expect(order.body.status).toBe('AWAITING_PAYMENT');
     expect(order.body.items).toHaveLength(1);
+    if (process.env.WAVE_API_KEY === 'test-mock-token') {
+      expect(order.body.payment?.launchUrl).toEqual(expect.any(String));
+      expect(order.body.paymentStatus).toBe('PENDING');
+    }
 
     const inventory = await request(app.getHttpServer())
       .get(`/v1/businesses/${businessId}/products/${productId}/inventory`)

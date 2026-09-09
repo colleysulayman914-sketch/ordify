@@ -3,7 +3,7 @@ import { PrismaModule } from '../../common/prisma';
 import { QueueModule, registerQueue, WHATSAPP_QUEUE } from '../../common/queue';
 import { AiModule } from '../ai/ai.module';
 import { CustomersModule } from '../customers/customers.module';
-import { WhatsAppClient } from './whatsapp.client';
+import { WhatsAppClientModule } from './whatsapp-client.module';
 import { WhatsAppController } from './whatsapp.controller';
 import { WhatsAppProcessor } from './whatsapp.processor';
 import { WhatsAppService } from './whatsapp.service';
@@ -13,11 +13,12 @@ import { WhatsAppService } from './whatsapp.service';
     PrismaModule,
     CustomersModule,
     AiModule,
+    WhatsAppClientModule,
     QueueModule,
     registerQueue(WHATSAPP_QUEUE),
   ],
   controllers: [WhatsAppController],
-  providers: [WhatsAppService, WhatsAppClient, WhatsAppProcessor],
-  exports: [WhatsAppService, WhatsAppClient],
+  providers: [WhatsAppService, WhatsAppProcessor],
+  exports: [WhatsAppService, WhatsAppClientModule],
 })
 export class WhatsAppModule {}

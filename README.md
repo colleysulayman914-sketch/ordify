@@ -48,6 +48,12 @@ Webhook: `GET|POST /v1/whatsapp/webhook` (Meta Cloud API). Set optional `WHATSAP
 
 Inbound texts create customer + conversation + message, then the AI orchestrator replies via tools (catalogue, cart, checkout, order status, human hand-off). Default `AI_PROVIDER=mock` needs no API key (keyword/commands for local + CI). The `openai` slot is reserved for a later integration PR — see `.env.example`.
 
+## Wave payments (Phase 5)
+
+Webhook: `POST /v1/payments/wave/webhook` (Wave Checkout). Set optional `WAVE_*` vars in `.env`. Use `WAVE_API_KEY=test-mock-token` for local/CI (no calls to `api.wave.com`).
+
+Checkout creates a payment session, sets `paymentStatus=PENDING`, returns `payment.launchUrl`, and (when WhatsApp is configured) texts the customer the link. Mark paid **only** via signed webhook (`checkout.session.completed`) which runs inventory SALE in the same DB transaction. Pending sessions expire after `PAYMENT_SESSION_TTL_MINUTES` (default 30) and RELEASE reserved stock.
+
 ## Health
 
 With the app running: `GET /v1/health` → `{ "status": "ok" }`.

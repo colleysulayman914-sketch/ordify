@@ -250,6 +250,14 @@ export class CommerceToolsService {
           paymentStatus: order.paymentStatus,
           totalCents: order.totalCents,
           currency: order.currency,
+          launchUrl:
+            order.payment !== null && order.payment !== undefined
+              ? order.payment.launchUrl
+              : null,
+          paymentExpiresAt:
+            order.payment !== null && order.payment !== undefined
+              ? order.payment.expiresAt
+              : null,
         };
       }
       case 'getOrderStatus': {
@@ -269,6 +277,7 @@ export class CommerceToolsService {
           totalCents: order.totalCents,
           currency: order.currency,
           itemCount: order.items.length,
+          launchUrl: order.payment?.launchUrl ?? null,
         };
       }
       case 'getDeliveryStatus':

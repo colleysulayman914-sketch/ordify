@@ -57,6 +57,23 @@ enum PaymentStatus {
   @@map("payment_status")
 }
 
+enum PaymentProvider {
+  WAVE
+
+  @@map("payment_provider")
+}
+
+/** Provider-session lifecycle (separate from Order.paymentStatus). */
+enum PaymentSessionStatus {
+  PENDING
+  PAID
+  FAILED
+  CANCELLED
+  EXPIRED
+
+  @@map("payment_session_status")
+}
+
 enum InventoryTxnType {
   ADJUSTMENT
   RESERVE
@@ -117,6 +134,7 @@ model Business {
   products      Product[]
   carts         Cart[]
   orders        Order[]
+  payments      Payment[]
   conversations Conversation[]
 
   @@map("businesses")
@@ -306,6 +324,7 @@ model Order {
   business Business    @relation(fields: [businessId], references: [id], onDelete: Restrict)
   customer Customer    @relation(fields: [customerId], references: [id], onDelete: Restrict)
   items    OrderItem[]
+  payment  Payment?
 
   @@unique([businessId, idempotencyKey], map: "orders_business_idempotency_key")
   @@index([businessId, status], map: "orders_business_status_idx")
@@ -325,4 +344,27 @@ model OrderItem {
   product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
 
   @@map("order_items")
+}
+
+model Payment {
+  id              String               @id @db.Uuid
+  businessId      String               @map("business_id") @db.Uuid
+  orderId         String               @unique @map("order_id") @db.Uuid
+  provider        PaymentProvider      @default(WAVE)
+  sessionId       String?              @unique @map("session_id") @db.VarChar(128)
+  clientReference String               @unique @map("client_reference") @db.VarChar(255)
+  launchUrl       String?              @map("launch_url") @db.VarChar(2048)
+  amountCents     Int                  @map("amount_cents")
+  currency        String               @db.VarChar(3)
+  status          PaymentSessionStatus @default(PENDING)
+  webhookEventId  String?              @unique @map("webhook_event_id") @db.VarChar(128)
+  expiresAt       DateTime             @map("expires_at") @db.Timestamptz(6)
+  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  order    Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@index([status, expiresAt], map: "payments_status_expires_idx")
+  @@map("payments")
 }
