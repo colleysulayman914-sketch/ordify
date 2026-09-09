@@ -66,8 +66,19 @@ export const envSchema = z.object({
   PAYMENT_SESSION_TTL_MINUTES: z.coerce.number().int().positive().default(30),
 
   SUBSCRIPTION_PRICE_CENTS: z.coerce.number().int().positive().default(99900),
+  SUBSCRIPTION_ANNUAL_PRICE_CENTS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(1198800),
   SUBSCRIPTION_CURRENCY: z.string().length(3).default('GMD'),
+  SUBSCRIPTION_TRIAL_DAYS: z.coerce.number().int().positive().default(7),
   SUBSCRIPTION_PERIOD_DAYS: z.coerce.number().int().positive().default(30),
+  SUBSCRIPTION_ANNUAL_PERIOD_DAYS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(365),
   SUBSCRIPTION_CHECKOUT_TTL_MINUTES: z.coerce
     .number()
     .int()

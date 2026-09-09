@@ -33,7 +33,7 @@ export class ActiveSubscriptionGuard implements CanActivate {
       throw new ForbiddenException({
         code: 'SUBSCRIPTION_REQUIRED',
         message:
-          'An active platform subscription is required. Pay the monthly fee to access commerce features.',
+          'An active platform subscription is required. Subscribe to the Business plan to access commerce features.',
       });
     }
 

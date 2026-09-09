@@ -3,7 +3,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { BusinessRole, PlatformRole } from '../../generated/prisma/client';
+import {
+  BillingInterval,
+  BusinessRole,
+  PlatformRole,
+  SubscriptionPlanTier,
+  SubscriptionStatus,
+} from '../../generated/prisma/client';
 import { newId } from '../../common/ids';
 import { PrismaService } from '../../common/prisma';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
@@ -120,19 +126,17 @@ export class BusinessesService {
     createdAt: Date;
     updatedAt: Date;
     subscription: {
-      status: string;
+      status: SubscriptionStatus;
+      planTier: SubscriptionPlanTier;
+      billingInterval: BillingInterval | null;
       amountCents: number;
       currency: string;
+      trialEndsAt: Date | null;
       currentPeriodStart: Date | null;
       currentPeriodEnd: Date | null;
     } | null;
   }) {
     const sub = business.subscription;
-    const active =
-      sub !== null &&
-      sub.status === 'ACTIVE' &&
-      sub.currentPeriodEnd !== null &&
-      sub.currentPeriodEnd > new Date();
 
     return {
       id: business.id,
@@ -142,17 +146,7 @@ export class BusinessesService {
       createdAt: business.createdAt,
       updatedAt: business.updatedAt,
       subscription:
-        sub === null
-          ? null
-          : {
-              status: sub.status,
-              amountCents: sub.amountCents,
-              currency: sub.currency,
-              currentPeriodStart: sub.currentPeriodStart,
-              currentPeriodEnd: sub.currentPeriodEnd,
-              active,
-              checkoutRequired: !active,
-            },
+        sub === null ? null : this.subscriptions.summarize(sub),
     };
   }
 }

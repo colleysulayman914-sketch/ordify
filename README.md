@@ -7,9 +7,14 @@ NestJS 11 commerce backend — layered as bootstrap → composition root → `sr
 ```bash
 pnpm install
 cp .env.example .env
+cp apps/web/.env.local.example apps/web/.env.local
 docker compose up -d
-pnpm start:dev
+pnpm db:migrate && pnpm db:seed
+pnpm dev
 ```
+
+- API: http://localhost:3000
+- Web dashboard (`apps/web`): http://localhost:3001
 
 Local Postgres is on host port **5433**; Redis on **6379**. See `.env.example` for `DATABASE_URL` / Redis values.
 
@@ -17,7 +22,11 @@ Local Postgres is on host port **5433**; Redis on **6379**. See `.env.example` f
 
 | Command | Purpose |
 |---------|---------|
-| `pnpm start:dev` | Watch mode |
+| `pnpm dev` | API + Next.js web (ports 3000 + 3001) |
+| `pnpm dev:api` | API watch mode only |
+| `pnpm dev:web` | Next.js dashboard only |
+| `pnpm start:dev` | API watch mode |
+| `pnpm build:web` | Production build of `apps/web` |
 | `pnpm build` | Compile |
 | `pnpm test` | Unit tests |
 | `pnpm test:e2e` | E2E tests |
@@ -62,6 +71,12 @@ Businesses must pay a **999 GMD/month** platform fee before using commerce featu
 - `POST /v1/businesses/:businessId/subscription/checkout` — owner-only Wave checkout link
 
 Subscription payments use the same Wave webhook (`client_reference` prefix `sub:`). Configure `SUBSCRIPTION_*` vars in `.env` (defaults: 99900 cents / GMD / 30-day period).
+
+## Business web dashboard (Phase 7)
+
+Next.js app in `apps/web` — landing page, auth, business management, subscription paywall, products/categories/inventory.
+
+Platform **admin** UI (`SUPER_ADMIN`) is planned as a separate Next.js app under `apps/admin` (not implemented yet).
 
 ## Health
 

@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   Param,
@@ -6,10 +7,11 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { BusinessRole } from '../../generated/prisma/client';
+import { BillingInterval, BusinessRole } from '../../generated/prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
+import { SubscriptionCheckoutDto } from './dto/subscription-checkout.dto';
 import { SubscriptionsService } from './subscriptions.service';
 
 @Controller('businesses/:businessId/subscription')
@@ -25,7 +27,13 @@ export class SubscriptionsController {
 
   @Post('checkout')
   @Roles(BusinessRole.OWNER)
-  checkout(@Param('businessId', ParseUUIDPipe) businessId: string) {
-    return this.subscriptions.createCheckout(businessId);
+  checkout(
+    @Param('businessId', ParseUUIDPipe) businessId: string,
+    @Body() dto: SubscriptionCheckoutDto,
+  ) {
+    return this.subscriptions.createCheckout(
+      businessId,
+      dto.interval ?? BillingInterval.MONTHLY,
+    );
   }
 }
