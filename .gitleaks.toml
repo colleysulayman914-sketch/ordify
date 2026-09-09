@@ -30,3 +30,9 @@ paths = [
   '''\.gitleaks\.toml$''',
   '''\.env\.example$''',
 ]
+
+[[allowlists]]
+description = "NestJS starter README CircleCI badge placeholder (not a real credential)"
+regexes = [
+  '''abc123def456''',
+]

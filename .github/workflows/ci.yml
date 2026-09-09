@@ -99,8 +99,11 @@ jobs:
 
       # BullMQ requires noeviction and prefers AOF — mirror docker-compose.yml.
       # Service containers cannot pass redis-server flags, so configure after boot.
+      # redis-cli is not on the runner by default; install the client package.
       - name: Configure Redis for BullMQ
         run: |
+          sudo apt-get update
+          sudo apt-get install -y redis-tools
           redis-cli -h localhost -p 6379 CONFIG SET maxmemory-policy noeviction
           redis-cli -h localhost -p 6379 CONFIG SET appendonly yes
 
