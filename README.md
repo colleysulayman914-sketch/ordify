@@ -54,6 +54,15 @@ Webhook: `POST /v1/payments/wave/webhook` (Wave Checkout). Set optional `WAVE_*`
 
 Checkout creates a payment session, sets `paymentStatus=PENDING`, returns `payment.launchUrl`, and (when WhatsApp is configured) texts the customer the link. Mark paid **only** via signed webhook (`checkout.session.completed`) which runs inventory SALE in the same DB transaction. Pending sessions expire after `PAYMENT_SESSION_TTL_MINUTES` (default 30) and RELEASE reserved stock.
 
+## Platform subscription
+
+Businesses must pay a **999 GMD/month** platform fee before using commerce features (products, orders, cart, inventory, WhatsApp AI). No free trial.
+
+- `GET /v1/businesses/:businessId/subscription` — status and billing period
+- `POST /v1/businesses/:businessId/subscription/checkout` — owner-only Wave checkout link
+
+Subscription payments use the same Wave webhook (`client_reference` prefix `sub:`). Configure `SUBSCRIPTION_*` vars in `.env` (defaults: 99900 cents / GMD / 30-day period).
+
 ## Health
 
 With the app running: `GET /v1/health` → `{ "status": "ok" }`.

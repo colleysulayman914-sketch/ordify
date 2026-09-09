@@ -18,6 +18,7 @@ import { InventoryModule } from './modules/inventory/inventory.module';
 import { CartModule } from './modules/cart/cart.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { PaymentsModule } from './modules/payments/payments.module';
+import { SubscriptionsModule } from './modules/subscriptions/subscriptions.module';
 import { WhatsAppModule } from './modules/whatsapp/whatsapp.module';
 
 @Module({
@@ -41,6 +42,7 @@ import { WhatsAppModule } from './modules/whatsapp/whatsapp.module';
     CartModule,
     OrdersModule,
     PaymentsModule,
+    SubscriptionsModule,
     AiModule,
     WhatsAppModule,
   ],

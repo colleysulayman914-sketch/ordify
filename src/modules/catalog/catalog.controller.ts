@@ -13,12 +13,13 @@ import { BusinessRole } from '../../generated/prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
+import { ActiveSubscriptionGuard } from '../subscriptions/active-subscription.guard';
 import { CatalogService } from './catalog.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 
 @Controller('businesses/:businessId/categories')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, ActiveSubscriptionGuard, RolesGuard)
 export class CatalogController {
   constructor(private readonly catalog: CatalogService) {}
 

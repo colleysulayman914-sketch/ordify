@@ -2,6 +2,7 @@ import { Test } from '@nestjs/testing';
 import { APP_CONFIG } from '../../common/config';
 import { PrismaService } from '../../common/prisma';
 import { InventoryService } from '../inventory/inventory.service';
+import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import { WhatsAppClient } from '../whatsapp/whatsapp.client';
 import { PaymentsService } from './payments.service';
 import { WaveClient } from './wave.client';
@@ -20,6 +21,7 @@ describe('PaymentsService.expireDuePayments', () => {
     product: {
       findFirst: jest.fn(),
     },
+    subscriptionPayment: { findFirst: jest.fn() },
     $transaction: jest.fn(),
   };
 
@@ -37,11 +39,14 @@ describe('PaymentsService.expireDuePayments', () => {
     sendText: jest.fn(),
   };
 
+  const subscriptions = { handleWebhookPayload: jest.fn() };
+
   let service: PaymentsService;
 
   beforeEach(async () => {
     jest.clearAllMocks();
     prisma.order.findMany.mockResolvedValue([]);
+    prisma.subscriptionPayment.findFirst.mockResolvedValue(null);
     const module = await Test.createTestingModule({
       providers: [
         PaymentsService,
@@ -49,6 +54,7 @@ describe('PaymentsService.expireDuePayments', () => {
         { provide: InventoryService, useValue: inventory },
         { provide: WaveClient, useValue: wave },
         { provide: WhatsAppClient, useValue: whatsapp },
+        { provide: SubscriptionsService, useValue: subscriptions },
         {
           provide: APP_CONFIG,
           useValue: {

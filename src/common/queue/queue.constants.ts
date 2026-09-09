@@ -12,6 +12,9 @@ export const WHATSAPP_REPLY_JOB = 'whatsapp.reply';
 export const PAYMENTS_QUEUE = 'payments';
 export const PAYMENTS_EXPIRE_JOB = 'payments.expire';
 
+export const SUBSCRIPTIONS_QUEUE = 'subscriptions';
+export const SUBSCRIPTIONS_EXPIRE_JOB = 'subscriptions.expire';
+
 export const BASE_JOB_OPTIONS = {
   attempts: 5,
   backoff: {

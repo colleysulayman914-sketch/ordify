@@ -7,6 +7,7 @@ import { APP_CONFIG, type AppConfig } from './../src/common/config';
 import { configureHttpEdge } from './../src/common/http';
 import { newId } from './../src/common/ids';
 import { PrismaService } from './../src/common/prisma';
+import { SubscriptionStatus } from './../src/generated/prisma/client';
 
 const VERIFY_TOKEN =
   process.env.WHATSAPP_VERIFY_TOKEN ?? 'ci-whatsapp-verify-token';
@@ -46,6 +47,25 @@ describe('WhatsApp webhook (e2e)', () => {
       update: { whatsappPhoneNumberId: PHONE_NUMBER_ID },
     });
     businessId = business.id;
+
+    const now = new Date();
+    await prisma.businessSubscription.upsert({
+      where: { businessId },
+      create: {
+        id: newId(),
+        businessId,
+        status: SubscriptionStatus.ACTIVE,
+        amountCents: 99900,
+        currency: 'GMD',
+        currentPeriodStart: now,
+        currentPeriodEnd: new Date(now.getTime() + 30 * 24 * 60 * 60_000),
+      },
+      update: {
+        status: SubscriptionStatus.ACTIVE,
+        currentPeriodStart: now,
+        currentPeriodEnd: new Date(now.getTime() + 30 * 24 * 60 * 60_000),
+      },
+    });
   });
 
   afterAll(async () => {

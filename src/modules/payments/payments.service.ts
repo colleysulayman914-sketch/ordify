@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  forwardRef,
   Inject,
   Injectable,
   Logger,
@@ -16,6 +17,8 @@ import { APP_CONFIG, type AppConfig } from '../../common/config';
 import { newId } from '../../common/ids';
 import { PrismaService } from '../../common/prisma';
 import { InventoryService } from '../inventory/inventory.service';
+import { SubscriptionsService } from '../subscriptions/subscriptions.service';
+import { SUBSCRIPTION_CLIENT_REF_PREFIX } from '../subscriptions/subscription.types';
 import { WhatsAppClient } from '../whatsapp/whatsapp.client';
 import { WaveClient } from './wave.client';
 import {
@@ -72,6 +75,8 @@ export class PaymentsService {
     private readonly inventory: InventoryService,
     private readonly wave: WaveClient,
     private readonly whatsapp: WhatsAppClient,
+    @Inject(forwardRef(() => SubscriptionsService))
+    private readonly subscriptions: SubscriptionsService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -224,6 +229,25 @@ export class PaymentsService {
 
   async handleWebhookPayload(payload: WaveWebhookPayload): Promise<void> {
     if (payload.id.length === 0 || payload.type.length === 0) {
+      return;
+    }
+
+    const clientReference =
+      typeof payload.data.client_reference === 'string'
+        ? payload.data.client_reference
+        : undefined;
+
+    if (
+      clientReference !== undefined &&
+      clientReference.startsWith(SUBSCRIPTION_CLIENT_REF_PREFIX)
+    ) {
+      const alreadySub = await this.prisma.subscriptionPayment.findFirst({
+        where: { webhookEventId: payload.id },
+      });
+      if (alreadySub !== null) {
+        return;
+      }
+      await this.subscriptions.handleWebhookPayload(payload);
       return;
     }
 
