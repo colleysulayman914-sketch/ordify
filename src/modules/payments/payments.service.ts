@@ -273,7 +273,10 @@ export class PaymentsService {
             order: { include: { items: true, customer: true, business: true } },
           },
         });
-        if (payment === null || payment.status !== PaymentSessionStatus.PENDING) {
+        if (
+          payment === null ||
+          payment.status !== PaymentSessionStatus.PENDING
+        ) {
           continue;
         }
 
@@ -282,7 +285,11 @@ export class PaymentsService {
             const session = await this.wave.getSession(payment.sessionId);
             if (this.isWaveSessionPaid(session)) {
               this.assertSessionAmount(session, payment);
-              const claimed = await this.applyPaid(payment, undefined, 'reserved');
+              const claimed = await this.applyPaid(
+                payment,
+                undefined,
+                'reserved',
+              );
               if (claimed) {
                 count += 1;
               }
@@ -744,9 +751,7 @@ export class PaymentsService {
         },
         'Wave amount/currency mismatch; refusing to mark paid',
       );
-      throw new ServiceUnavailableException(
-        'Wave amount/currency mismatch.',
-      );
+      throw new ServiceUnavailableException('Wave amount/currency mismatch.');
     }
   }
 
@@ -755,7 +760,10 @@ export class PaymentsService {
     payment: { amountCents: number; currency: string },
   ): void {
     const cents = parseWaveAmountToCents(session.amount, session.currency);
-    if (cents !== payment.amountCents || session.currency !== payment.currency) {
+    if (
+      cents !== payment.amountCents ||
+      session.currency !== payment.currency
+    ) {
       throw new ServiceUnavailableException(
         'Wave session amount/currency mismatch.',
       );

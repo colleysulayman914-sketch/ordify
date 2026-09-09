@@ -62,9 +62,12 @@ describe('PaymentsService inventory guards', () => {
   it('createForOrder refuses payment when reserved stock is missing', async () => {
     prisma.payment.findUnique.mockResolvedValue(null);
     inventory.assertReservedForOrderItems.mockRejectedValue(
-      new ConflictError('Insufficient reserved stock to collect payment for Widget.', {
-        productId: 'prod-1',
-      }),
+      new ConflictError(
+        'Insufficient reserved stock to collect payment for Widget.',
+        {
+          productId: 'prod-1',
+        },
+      ),
     );
 
     await expect(
@@ -84,9 +87,7 @@ describe('PaymentsService inventory guards', () => {
   });
 
   it('markPaidFromWebhook returns 503 when reserved stock is gone', async () => {
-    prisma.payment.findFirst
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce({
+    prisma.payment.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({
       id: 'pay-1',
       businessId: 'biz-1',
       orderId: 'ord-1',
@@ -99,11 +100,14 @@ describe('PaymentsService inventory guards', () => {
         customer: { phone: '2205550000' },
         business: { whatsappPhoneNumberId: null },
       },
-      });
+    });
     inventory.assertReservedForOrderItems.mockRejectedValue(
-      new ConflictError('Insufficient reserved stock to collect payment for Widget.', {
-        productId: 'prod-1',
-      }),
+      new ConflictError(
+        'Insufficient reserved stock to collect payment for Widget.',
+        {
+          productId: 'prod-1',
+        },
+      ),
     );
 
     await expect(
