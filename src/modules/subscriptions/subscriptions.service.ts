@@ -298,8 +298,7 @@ export class SubscriptionsService {
 
     this.assertWebhookPaymentPayload(payload, payment);
 
-    const interval =
-      payment.billingInterval ?? BillingInterval.MONTHLY;
+    const interval = payment.billingInterval ?? BillingInterval.MONTHLY;
     const periodDays =
       interval === BillingInterval.ANNUAL
         ? this.config.SUBSCRIPTION_ANNUAL_PERIOD_DAYS
@@ -435,7 +434,9 @@ export class SubscriptionsService {
   }
 
   private isSubscriptionActive(subscription: SubscriptionRecord): boolean {
-    return this.isPaidBusinessActive(subscription) || this.isOnTrial(subscription);
+    return (
+      this.isPaidBusinessActive(subscription) || this.isOnTrial(subscription)
+    );
   }
 
   private toSummary(subscription: SubscriptionRecord): SubscriptionSummary {

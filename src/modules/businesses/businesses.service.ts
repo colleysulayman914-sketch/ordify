@@ -145,8 +145,7 @@ export class BusinessesService {
       whatsappPhoneNumberId: business.whatsappPhoneNumberId,
       createdAt: business.createdAt,
       updatedAt: business.updatedAt,
-      subscription:
-        sub === null ? null : this.subscriptions.summarize(sub),
+      subscription: sub === null ? null : this.subscriptions.summarize(sub),
     };
   }
 }
