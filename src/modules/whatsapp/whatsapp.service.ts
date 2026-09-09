@@ -16,16 +16,16 @@ import { APP_CONFIG, type AppConfig } from '../../common/config';
 import { newId } from '../../common/ids';
 import { PrismaService } from '../../common/prisma';
 import { WHATSAPP_QUEUE, WHATSAPP_REPLY_JOB } from '../../common/queue';
+import { AiOrchestrator } from '../ai/ai.orchestrator';
 import { CustomersService } from '../customers/customers.service';
 import { WhatsAppClient } from './whatsapp.client';
 import {
   normalizeWhatsAppPhone,
   verifyWhatsAppSignature,
 } from './whatsapp.signature';
-import {
-  STUB_ACK_REPLY,
-  type WhatsAppReplyJobData,
-  type WhatsAppWebhookPayload,
+import type {
+  WhatsAppReplyJobData,
+  WhatsAppWebhookPayload,
 } from './whatsapp.types';
 
 type InboundMessage = NonNullable<
@@ -44,6 +44,7 @@ export class WhatsAppService {
     private readonly prisma: PrismaService,
     private readonly customers: CustomersService,
     private readonly client: WhatsAppClient,
+    private readonly ai: AiOrchestrator,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     @InjectQueue(WHATSAPP_QUEUE) private readonly queue: Queue,
   ) {}
@@ -116,8 +117,8 @@ export class WhatsAppService {
     }
   }
 
-  /** Used by the BullMQ processor (and mock path) to send the stub ack. */
-  async sendStubReply(data: WhatsAppReplyJobData): Promise<void> {
+  /** Used by the BullMQ processor (and mock path) to send an AI reply. */
+  async sendAiReply(data: WhatsAppReplyJobData): Promise<void> {
     const conversation = await this.prisma.conversation.findUnique({
       where: { id: data.conversationId },
     });
@@ -129,29 +130,25 @@ export class WhatsAppService {
       return;
     }
 
-    const already = await this.prisma.message.findFirst({
-      where: {
-        conversationId: data.conversationId,
-        direction: MessageDirection.OUTBOUND,
-        body: STUB_ACK_REPLY,
-      },
-      orderBy: { createdAt: 'desc' },
+    if (await this.hasOutboundForInbound(data)) {
+      return;
+    }
+
+    const aiResult = await this.ai.handleInbound({
+      businessId: conversation.businessId,
+      customerId: conversation.customerId,
+      conversationId: data.conversationId,
+      inboundMessageId: data.inboundMessageId,
     });
-    if (
-      already !== null &&
-      already.rawPayload !== null &&
-      typeof already.rawPayload === 'object' &&
-      !Array.isArray(already.rawPayload) &&
-      (already.rawPayload as { inboundMessageId?: string }).inboundMessageId ===
-        data.inboundMessageId
-    ) {
+
+    if (await this.hasOutboundForInbound(data)) {
       return;
     }
 
     const sent = await this.client.sendText({
       phoneNumberId: data.phoneNumberId,
       to: data.to,
-      body: STUB_ACK_REPLY,
+      body: aiResult.replyText,
     });
 
     await this.prisma.message.create({
@@ -161,12 +158,40 @@ export class WhatsAppService {
         direction: MessageDirection.OUTBOUND,
         waMessageId: sent.waMessageId,
         type: MessageType.TEXT,
-        body: STUB_ACK_REPLY,
+        body: aiResult.replyText,
         rawPayload: {
-          stub: true,
+          ai: true,
           inboundMessageId: data.inboundMessageId,
+          provider: aiResult.provider,
+          skippedAi: aiResult.skippedAi,
         },
       },
+    });
+  }
+
+  private async hasOutboundForInbound(
+    data: WhatsAppReplyJobData,
+  ): Promise<boolean> {
+    const recent = await this.prisma.message.findMany({
+      where: {
+        conversationId: data.conversationId,
+        direction: MessageDirection.OUTBOUND,
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+    });
+
+    return recent.some((message) => {
+      if (message.rawPayload === null || typeof message.rawPayload !== 'object') {
+        return false;
+      }
+      if (Array.isArray(message.rawPayload)) {
+        return false;
+      }
+      return (
+        (message.rawPayload as { inboundMessageId?: string }).inboundMessageId ===
+        data.inboundMessageId
+      );
     });
   }
 
@@ -248,7 +273,7 @@ export class WhatsAppService {
 
     // Deterministic path for CI/mock token — still exercises send + persistence.
     if (this.config.WHATSAPP_ACCESS_TOKEN === 'test-mock-token') {
-      await this.sendStubReply(job);
+      await this.sendAiReply(job);
     }
   }
 

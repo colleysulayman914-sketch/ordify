@@ -84,6 +84,8 @@ jobs:
       WHATSAPP_APP_SECRET: ci-whatsapp-app-secret-for-tests!!
       WHATSAPP_ACCESS_TOKEN: test-mock-token
       WHATSAPP_API_VERSION: v21.0
+      AI_PROVIDER: mock
+      AI_MAX_TOOL_ROUNDS: 5
 
     steps:
       - uses: actions/checkout@v7

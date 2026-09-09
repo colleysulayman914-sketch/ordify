@@ -51,6 +51,12 @@ export const envSchema = z.object({
   WHATSAPP_ACCESS_TOKEN: optionalText,
   WHATSAPP_API_VERSION: z.string().min(1).default('v21.0'),
 
+  // AI — mock by default; OpenAI key reserved for a later integration.
+  AI_PROVIDER: z.enum(['mock', 'openai']).default('mock'),
+  AI_MAX_TOOL_ROUNDS: z.coerce.number().int().positive().default(5),
+  OPENAI_API_KEY: optionalText,
+  OPENAI_MODEL: z.string().min(1).default('gpt-4o-mini'),
+
   SENTRY_DSN: optionalWith(z.url()),
 });
 

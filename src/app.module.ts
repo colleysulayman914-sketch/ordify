@@ -9,6 +9,7 @@ import { PrismaModule } from './common/prisma';
 import { QueueModule } from './common/queue';
 import { AuthModule } from './modules/auth/auth.module';
 import { AdminModule } from './modules/admin/admin.module';
+import { AiModule } from './modules/ai/ai.module';
 import { BusinessesModule } from './modules/businesses/businesses.module';
 import { CustomersModule } from './modules/customers/customers.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
@@ -40,6 +41,7 @@ import { WhatsAppModule } from './modules/whatsapp/whatsapp.module';
     CartModule,
     OrdersModule,
     PaymentsModule,
+    AiModule,
     WhatsAppModule,
   ],
   controllers: [AppController],
