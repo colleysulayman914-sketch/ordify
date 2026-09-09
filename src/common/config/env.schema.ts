@@ -1,0 +1,52 @@
+import { z } from 'zod';
+
+/**
+ * Environment schema. Validated at boot; the process refuses to start if a
+ * required variable is missing or malformed.
+ *
+ * Empty string is treated as absent (`FOO=` from `.env.example`).
+ */
+
+function optionalWith<T extends z.ZodType>(schema: T) {
+  return z.preprocess(
+    (value) =>
+      typeof value === 'string' && value.trim() === '' ? undefined : value,
+    schema.optional(),
+  );
+}
+
+const optionalText = optionalWith(z.string());
+const port = z.coerce.number().int().min(1).max(65_535);
+
+export const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'staging', 'production']),
+  PORT: port.default(3000),
+  LOG_LEVEL: z
+    .enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal'])
+    .default('info'),
+
+  CORS_ORIGINS: optionalText,
+
+  THROTTLE_TTL: z.coerce.number().int().positive().default(60),
+  THROTTLE_LIMIT: z.coerce.number().int().positive().default(100),
+
+  DATABASE_URL: z
+    .string()
+    .min(1, 'DATABASE_URL is required.')
+    .refine((value) => value.startsWith('postgresql://'), {
+      message: 'DATABASE_URL must be a postgresql:// connection string.',
+    }),
+
+  REDIS_HOST: z.string().min(1, 'REDIS_HOST is required.'),
+  REDIS_PORT: port,
+  REDIS_PASSWORD: optionalText,
+
+  JWT_SECRET: optionalWith(z.string().min(32)),
+  JWT_EXPIRES_IN: optionalText,
+  JWT_REFRESH_SECRET: optionalWith(z.string().min(32)),
+  JWT_REFRESH_EXPIRES_IN: optionalText,
+
+  SENTRY_DSN: optionalWith(z.url()),
+});
+
+export type AppConfig = z.infer<typeof envSchema>;

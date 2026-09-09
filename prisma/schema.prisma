@@ -1,0 +1,15 @@
+// commerce_api — Prisma schema.
+//
+// Deliberately empty of models. Tables arrive with feature work.
+// No `url` in datasource — Prisma 7: CLI url in prisma7.config.ts, runtime via adapter.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  runtime      = "nodejs"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}

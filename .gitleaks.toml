@@ -1,0 +1,32 @@
+# Secret scanning rules for commerce_api.
+#
+# Extends gitleaks defaults, plus catches passwords embedded in DATABASE_URL —
+# a shape the default ruleset often misses.
+
+title = "commerce_api secret scanning"
+
+[extend]
+useDefault = true
+
+# ─── Database credentials ─────────────────────────────────────────────────────
+[[rules]]
+id = "commerce-postgres-password"
+description = "Password embedded in a postgresql:// connection string"
+regex = '''postgresql://[a-zA-Z0-9_.-]+:([^:@/\s"'`]{2,})@'''
+secretGroup = 1
+keywords = ["postgresql://"]
+
+[[rules.allowlists]]
+description = "Local-development and fixture passwords, which are not secrets"
+regexTarget = "secret"
+regexes = [
+  '''^(commerce|postgres|password|passwd|pass|changeme|secret|hunter2|test|local|USER|PASSWORD)$''',
+]
+
+# ─── Repository-wide allowlist ────────────────────────────────────────────────
+[[allowlists]]
+description = "Paths that exist to name secrets rather than hold them"
+paths = [
+  '''\.gitleaks\.toml$''',
+  '''\.env\.example$''',
+]

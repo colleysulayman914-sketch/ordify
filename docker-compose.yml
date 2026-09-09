@@ -1,0 +1,56 @@
+# commerce_api — local development services.
+#
+# Postgres and Redis for local development ONLY.
+#
+#   docker compose up -d       start both
+#   docker compose ps          check health
+#   docker compose down        stop, keeping data
+#   docker compose down -v     stop and DELETE all local data
+
+services:
+  postgres:
+    image: postgres:16.14-alpine
+    container_name: commerce_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: commerce
+      POSTGRES_PASSWORD: commerce
+      POSTGRES_DB: commerce_dev
+      TZ: UTC
+      PGTZ: UTC
+    ports:
+      # 5433 on the host, NOT 5432 — avoids clashing with a host Postgres.
+      - '5433:5432'
+    volumes:
+      - commerce_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U commerce -d commerce_dev']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: commerce_redis
+    restart: unless-stopped
+    command:
+      - redis-server
+      - '--appendonly'
+      - 'yes'
+      - '--maxmemory-policy'
+      - 'noeviction'
+    ports:
+      - '6379:6379'
+    volumes:
+      - commerce_redisdata:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli ping | grep -q PONG']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+volumes:
+  commerce_pgdata:
+  commerce_redisdata:

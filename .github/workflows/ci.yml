@@ -1,0 +1,238 @@
+# The gate that runs on somebody else's machine.
+#
+# Everything here can also be run locally, and mostly is — the point of running
+# it again in CI is that a local run proves the code works on ONE laptop with
+# whatever happens to be installed on it. This proves it works from a clean
+# checkout, which is the only claim a reviewer can act on.
+#
+# Three jobs, deliberately separate rather than one long script:
+#
+#   gate        lint, types, build, unit tests, e2e tests
+#   migrations  every migration applied to an empty database, then a drift check
+#   secrets     gitleaks over the full history
+#
+# They run in parallel and report independently, so a secret-scanning failure is
+# not hidden behind a lint error, and "which one broke?" is answered by the
+# check name rather than by opening a log.
+
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+# A superseded push does not deserve a runner. `main` is exempt: the record of
+# what passed on main should be complete, not cancelled halfway by the next
+# merge.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+# Read-only by default. Nothing here writes to the repository, and a workflow
+# that cannot push cannot be turned into one that does by a bad dependency.
+permissions:
+  contents: read
+
+env:
+  # Matches the developer machines. Node is pinned rather than floating on
+  # `lts/*` so a Node release cannot change what CI means overnight.
+  NODE_VERSION: '22.14.0'
+  POSTGRES_IMAGE: 'postgres:16.14-alpine'
+
+jobs:
+  # ─── The gate ───────────────────────────────────────────────────────────────
+  gate:
+    name: Lint, types, build, tests
+    runs-on: ubuntu-latest
+
+    # A real Postgres and Redis: AppModule opens both at boot (Prisma SELECT 1,
+    # Redis PING), so mocks would not prove the wiring CI is meant to catch.
+    services:
+      postgres:
+        image: postgres:16.14-alpine
+        env:
+          POSTGRES_USER: commerce
+          POSTGRES_PASSWORD: commerce
+          POSTGRES_DB: commerce_dev
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U commerce -d commerce_dev"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://commerce:commerce@localhost:5432/commerce_dev?schema=public
+      REDIS_HOST: localhost
+      REDIS_PORT: 6379
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        # No version here on purpose: the action reads `packageManager` from
+        # package.json, so pnpm cannot drift between CI and a laptop.
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      # --frozen-lockfile is the whole point: it fails rather than silently
+      # updating pnpm-lock.yaml, so a lockfile that was not committed with its
+      # package.json change is caught here instead of on the next clone.
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # BullMQ requires noeviction and prefers AOF — mirror docker-compose.yml.
+      # Service containers cannot pass redis-server flags, so configure after boot.
+      - name: Configure Redis for BullMQ
+        run: |
+          redis-cli -h localhost -p 6379 CONFIG SET maxmemory-policy noeviction
+          redis-cli -h localhost -p 6379 CONFIG SET appendonly yes
+
+      # Cheapest first. One job rather than four means one install; ordering
+      # them this way still gives the fastest possible "no" on the most common
+      # mistakes.
+      - name: Formatting
+        run: pnpm format:check
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Types
+        run: pnpm typecheck
+
+      - name: Build
+        run: pnpm build
+
+      # e2e boots the whole AppModule, which connects to Postgres on init, so
+      # the schema has to be there first.
+      - name: Apply migrations
+        run: pnpm db:migrate:deploy
+
+      - name: Unit tests
+        run: pnpm test
+
+      # Worth its own step even at one test: it is the only thing that boots
+      # AppModule end to end, so it is what catches a module that was
+      # commented out or a provider that was never wired in — neither of which
+      # any unit test would notice.
+      - name: E2E tests
+        run: pnpm test:e2e
+
+  # ─── Migrations, from nothing ───────────────────────────────────────────────
+  # "It worked on my machine" is especially worthless for migrations, because a
+  # developer database has every migration already applied and has usually been
+  # nudged by hand at some point. The only honest test is an empty database.
+  migrations:
+    name: Migrations apply from scratch
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16.14-alpine
+        env:
+          POSTGRES_USER: commerce
+          POSTGRES_PASSWORD: commerce
+          POSTGRES_DB: commerce_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U commerce -d commerce_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://commerce:commerce@localhost:5432/commerce_ci?schema=public
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # `migrate deploy`, the same command staging and production will run —
+      # not `migrate dev`, which would happily invent a new migration to paper
+      # over a broken one.
+      - name: Replay every migration into an empty database
+        run: pnpm db:migrate:deploy
+
+      - name: No migration left pending
+        run: pnpm db:migrate:status
+
+      # The check that earns this job. Replaying the migrations proves they run;
+      # this proves they produce the schema the application code expects.
+      #
+      # Drift happens the ordinary way: someone edits schema.prisma, runs
+      # `prisma db push` to try something, and commits the schema without the
+      # migration. Locally everything works — their database has the column.
+      # Nobody else's does, and the failure surfaces on deploy.
+      #
+      # Exits 2 when the two disagree, which fails the step.
+      - name: Schema matches the migrations
+        run: |
+          pnpm exec prisma migrate diff \
+            --from-config-datasource \
+            --to-schema ./prisma/schema.prisma \
+            --exit-code
+
+  # ─── Secrets ────────────────────────────────────────────────────────────────
+  # A secret reaching this repository is not a lint failure, it is an incident:
+  # rotate first, clean history second, and assume it is compromised from the
+  # moment it lands. This job is the cheap thing that stops most of them, and
+  # it is not a substitute for the rule that no real credential goes in a file.
+  secrets:
+    name: Secret scanning
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Gitleaks scans commits, not the working tree. With the default
+          # shallow clone it would see one commit and report a clean history
+          # every time — a green check that means nothing.
+          fetch-depth: 0
+
+      # Installed from the release tarball rather than via the marketplace
+      # action, for two reasons: gitleaks-action requires a paid licence key
+      # for organisation repositories, and pinning the binary by checksum is
+      # stronger than pinning an action by tag. The checksum is what makes the
+      # version pin real — a tag can be moved, a hash cannot.
+      - name: Install gitleaks
+        env:
+          GITLEAKS_VERSION: '8.30.1'
+          GITLEAKS_SHA256: '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb'
+        run: |
+          set -euo pipefail
+          curl -sSfL -o gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks
+          ./gitleaks version
+
+      # Fails the build on any finding — gitleaks exits 1 when it finds one,
+      # and nothing here swallows that. --redact keeps the secret itself out of
+      # the CI log, which is a public-ish place that is itself hard to purge.
+      - name: Scan history
+        run: ./gitleaks git . --config .gitleaks.toml --redact --no-banner
