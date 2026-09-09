@@ -7,7 +7,7 @@ PRODUCT REQUIREMENTS DOCUMENT (PRD)
 AI-Powered WhatsApp Commerce, Inventory, Payment and Delivery Management Platform
 ================================================================================
 
-Document Owner : Sulayman Colley
+Document Owner : Sulayman Junior Colley
 Mat Number     : 22316045
 Document Type  : Product Requirements Document
 Status         : Draft v1.0
