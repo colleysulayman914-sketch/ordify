@@ -79,13 +79,25 @@ async function main() {
     let business = await prisma.business.findUnique({
       where: { slug: SEED_BUSINESS_SLUG },
     });
+    const seedPhoneNumberId = process.env.SEED_WHATSAPP_PHONE_NUMBER_ID;
     if (business === null) {
       business = await prisma.business.create({
         data: {
           id: newId(),
           name: 'Seed Shop',
           slug: SEED_BUSINESS_SLUG,
+          ...(seedPhoneNumberId !== undefined && seedPhoneNumberId.length > 0
+            ? { whatsappPhoneNumberId: seedPhoneNumberId }
+            : {}),
         },
+      });
+    } else if (
+      seedPhoneNumberId !== undefined &&
+      seedPhoneNumberId.length > 0
+    ) {
+      business = await prisma.business.update({
+        where: { id: business.id },
+        data: { whatsappPhoneNumberId: seedPhoneNumberId },
       });
     }
 

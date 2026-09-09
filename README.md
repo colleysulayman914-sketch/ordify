@@ -42,6 +42,10 @@ Login fixtures (`pnpm db:seed`):
 
 Platform admin can list all businesses: `GET /v1/admin/businesses`.
 
+## WhatsApp (Phase 4a)
+
+Webhook: `GET|POST /v1/whatsapp/webhook` (Meta Cloud API). Set optional `WHATSAPP_*` vars in `.env` (see `.env.example`). Map each business with `whatsappPhoneNumberId` (seed via `SEED_WHATSAPP_PHONE_NUMBER_ID`). Inbound texts create customer + conversation + message and send a stub ack until AI tools land.
+
 ## Health
 
 With the app running: `GET /v1/health` → `{ "status": "ok" }`.

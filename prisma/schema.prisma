@@ -66,6 +66,30 @@ enum InventoryTxnType {
   @@map("inventory_txn_type")
 }
 
+enum ConversationStatus {
+  ACTIVE
+  HANDED_OFF
+  CLOSED
+
+  @@map("conversation_status")
+}
+
+enum MessageDirection {
+  INBOUND
+  OUTBOUND
+
+  @@map("message_direction")
+}
+
+enum MessageType {
+  TEXT
+  LOCATION
+  INTERACTIVE
+  UNKNOWN
+
+  @@map("message_type")
+}
+
 model User {
   id           String       @id @db.Uuid
   email        String       @unique @db.VarChar(255)
@@ -81,17 +105,19 @@ model User {
 }
 
 model Business {
-  id        String   @id @db.Uuid
-  name      String   @db.VarChar(255)
-  slug      String   @unique @db.VarChar(255)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                    String   @id @db.Uuid
+  name                  String   @db.VarChar(255)
+  slug                  String   @unique @db.VarChar(255)
+  whatsappPhoneNumberId String?  @unique @map("whatsapp_phone_number_id") @db.VarChar(64)
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  members    BusinessMember[]
-  categories Category[]
-  products   Product[]
-  carts      Cart[]
-  orders     Order[]
+  members       BusinessMember[]
+  categories    Category[]
+  products      Product[]
+  carts         Cart[]
+  orders        Order[]
+  conversations Conversation[]
 
   @@map("businesses")
 }
@@ -192,10 +218,44 @@ model Customer {
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  carts  Cart[]
-  orders Order[]
+  carts         Cart[]
+  orders        Order[]
+  conversations Conversation[]
 
   @@map("customers")
+}
+
+model Conversation {
+  id         String             @id @db.Uuid
+  businessId String             @map("business_id") @db.Uuid
+  customerId String             @map("customer_id") @db.Uuid
+  status     ConversationStatus @default(ACTIVE)
+  createdAt  DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@unique([businessId, customerId], map: "conversations_business_customer_key")
+  @@index([customerId], map: "conversations_customer_idx")
+  @@map("conversations")
+}
+
+model Message {
+  id             String           @id @db.Uuid
+  conversationId String           @map("conversation_id") @db.Uuid
+  direction      MessageDirection
+  waMessageId    String?          @unique @map("wa_message_id") @db.VarChar(128)
+  type           MessageType      @default(TEXT)
+  body           String?          @db.Text
+  rawPayload     Json?            @map("raw_payload")
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt], map: "messages_conversation_idx")
+  @@map("messages")
 }
 
 model Cart {

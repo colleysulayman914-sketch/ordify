@@ -46,6 +46,11 @@ export const envSchema = z.object({
   JWT_REFRESH_SECRET: optionalWith(z.string().min(32)),
   JWT_REFRESH_EXPIRES_IN: optionalText,
 
+  WHATSAPP_VERIFY_TOKEN: optionalText,
+  WHATSAPP_APP_SECRET: optionalText,
+  WHATSAPP_ACCESS_TOKEN: optionalText,
+  WHATSAPP_API_VERSION: z.string().min(1).default('v21.0'),
+
   SENTRY_DSN: optionalWith(z.url()),
 });
 
