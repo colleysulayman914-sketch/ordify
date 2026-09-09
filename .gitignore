@@ -3,7 +3,6 @@ node_modules
 .env
 
 /src/generated/prisma
-dist
 *.tsbuildinfo
 bash.exe.stackdump
 /.agents/
@@ -12,3 +11,4 @@ bash.exe.stackdump
 /.devin/
 /.idea/
 /.windsurf/
+/dist/
