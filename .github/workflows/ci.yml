@@ -78,6 +78,8 @@ jobs:
       DATABASE_URL: postgresql://commerce:commerce@localhost:5432/commerce_dev?schema=public
       REDIS_HOST: localhost
       REDIS_PORT: 6379
+      JWT_SECRET: ci-only-change-me-commerce-api-jwt-secret!!
+      JWT_EXPIRES_IN: 7d
 
     steps:
       - uses: actions/checkout@v7
@@ -127,8 +129,16 @@ jobs:
       - name: Apply migrations
         run: pnpm db:migrate:deploy
 
+      - name: Seed dev fixtures
+        run: pnpm db:seed
+        env:
+          NODE_ENV: test
+
       - name: Unit tests
         run: pnpm test
+
+      - name: Smoke
+        run: pnpm smoke
 
       # Worth its own step even at one test: it is the only thing that boots
       # AppModule end to end, so it is what catches a module that was

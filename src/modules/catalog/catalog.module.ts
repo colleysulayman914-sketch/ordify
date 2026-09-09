@@ -1,5 +1,13 @@
 import { Module } from '@nestjs/common';
+import { PrismaModule } from '../../common/prisma';
+import { AuthModule } from '../auth/auth.module';
+import { CatalogController } from './catalog.controller';
+import { CatalogService } from './catalog.service';
 
-/** Catalog — categories, collections, merchandising. Empty until roadmap fills it. */
-@Module({})
+@Module({
+  imports: [PrismaModule, AuthModule],
+  controllers: [CatalogController],
+  providers: [CatalogService],
+  exports: [CatalogService],
+})
 export class CatalogModule {}

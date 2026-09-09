@@ -2,6 +2,8 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { type INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AppModule } from './../src/app.module';
+import { APP_CONFIG, type AppConfig } from './../src/common/config';
+import { configureHttpEdge } from './../src/common/http';
 
 describe('AppController (e2e)', () => {
   let app: INestApplication;
@@ -12,6 +14,7 @@ describe('AppController (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
+    configureHttpEdge(app, app.get<AppConfig>(APP_CONFIG));
     await app.init();
   });
 
@@ -19,9 +22,9 @@ describe('AppController (e2e)', () => {
     await app.close();
   });
 
-  it('/health (GET)', async () => {
+  it('/v1/health (GET)', async () => {
     await request(app.getHttpServer())
-      .get('/health')
+      .get('/v1/health')
       .expect(200)
       .expect({ status: 'ok' });
   });

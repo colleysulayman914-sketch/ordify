@@ -8,6 +8,8 @@ import { HttpModule } from './common/http';
 import { PrismaModule } from './common/prisma';
 import { QueueModule } from './common/queue';
 import { AuthModule } from './modules/auth/auth.module';
+import { AdminModule } from './modules/admin/admin.module';
+import { BusinessesModule } from './modules/businesses/businesses.module';
 import { CustomersModule } from './modules/customers/customers.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { ProductsModule } from './modules/products/products.module';
@@ -28,6 +30,8 @@ import { PaymentsModule } from './modules/payments/payments.module';
     QueueModule,
 
     AuthModule,
+    AdminModule,
+    BusinessesModule,
     CustomersModule,
     CatalogModule,
     ProductsModule,

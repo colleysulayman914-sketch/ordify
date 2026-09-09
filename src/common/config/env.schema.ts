@@ -41,8 +41,8 @@ export const envSchema = z.object({
   REDIS_PORT: port,
   REDIS_PASSWORD: optionalText,
 
-  JWT_SECRET: optionalWith(z.string().min(32)),
-  JWT_EXPIRES_IN: optionalText,
+  JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters.'),
+  JWT_EXPIRES_IN: z.string().min(1).default('7d'),
   JWT_REFRESH_SECRET: optionalWith(z.string().min(32)),
   JWT_REFRESH_EXPIRES_IN: optionalText,
 
