@@ -85,7 +85,7 @@ describe('WhatsApp webhook (e2e)', () => {
       .expect(400);
   });
 
-  it('ingests an inbound text message and enqueues a stub reply', async () => {
+  it('ingests an inbound text message and sends a mock AI reply', async () => {
     const waMessageId = `wamid.e2e.${Date.now()}`;
     const payload = {
       object: 'whatsapp_business_account',
@@ -113,7 +113,7 @@ describe('WhatsApp webhook (e2e)', () => {
                     id: waMessageId,
                     timestamp: '1710000000',
                     type: 'text',
-                    text: { body: 'Hello shop' },
+                    text: { body: 'help' },
                   },
                 ],
               },
@@ -138,7 +138,7 @@ describe('WhatsApp webhook (e2e)', () => {
       where: { waMessageId },
     });
     expect(inbound).not.toBeNull();
-    expect(inbound?.body).toBe('Hello shop');
+    expect(inbound?.body).toBe('help');
     expect(inbound?.direction).toBe('INBOUND');
 
     const conversation = await prisma.conversation.findFirst({
@@ -151,9 +151,69 @@ describe('WhatsApp webhook (e2e)', () => {
         conversationId: conversation!.id,
         direction: 'OUTBOUND',
       },
+      orderBy: { createdAt: 'desc' },
     });
     expect(outbound).not.toBeNull();
-    expect(outbound?.body).toContain('shopping assistant');
+    expect(outbound?.body).toContain('search rice');
+    expect(outbound?.rawPayload).toMatchObject({
+      ai: true,
+      provider: 'mock',
+    });
+  });
+
+  it('responds to cart via the mock AI tools path', async () => {
+    const waMessageId = `wamid.e2e.cart.${Date.now()}`;
+    const payload = {
+      object: 'whatsapp_business_account',
+      entry: [
+        {
+          changes: [
+            {
+              field: 'messages',
+              value: {
+                metadata: { phone_number_id: PHONE_NUMBER_ID },
+                contacts: [
+                  { wa_id: '2205550022', profile: { name: 'Cart Buyer' } },
+                ],
+                messages: [
+                  {
+                    from: '2205550022',
+                    id: waMessageId,
+                    type: 'text',
+                    text: { body: 'cart' },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    };
+
+    const raw = Buffer.from(JSON.stringify(payload));
+    const signature =
+      'sha256=' + createHmac('sha256', APP_SECRET).update(raw).digest('hex');
+
+    await request(app.getHttpServer())
+      .post('/v1/whatsapp/webhook')
+      .set('Content-Type', 'application/json')
+      .set('X-Hub-Signature-256', signature)
+      .send(payload)
+      .expect(200);
+
+    const conversation = await prisma.conversation.findFirst({
+      where: { businessId, customer: { phone: '2205550022' } },
+    });
+    expect(conversation).not.toBeNull();
+
+    const outbound = await prisma.message.findFirst({
+      where: {
+        conversationId: conversation!.id,
+        direction: 'OUTBOUND',
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    expect(outbound?.body).toMatch(/cart/i);
   });
 
   it('is idempotent for duplicate wa_message_id', async () => {

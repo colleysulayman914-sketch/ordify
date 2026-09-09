@@ -21,6 +21,37 @@ export class OrdersService {
     private readonly inventory: InventoryService,
   ) {}
 
+  /**
+   * Customer-scoped order read for AI tools / WhatsApp.
+   * When `orderId` is omitted, returns the customer's most recent order.
+   */
+  async getForCustomer(
+    businessId: string,
+    customerId: string,
+    orderId?: string,
+  ) {
+    if (orderId !== undefined && orderId.length > 0) {
+      const order = await this.prisma.order.findFirst({
+        where: { id: orderId, businessId, customerId },
+        include: { items: true },
+      });
+      if (order === null) {
+        throw new NotFoundException('Order not found.');
+      }
+      return order;
+    }
+
+    const latest = await this.prisma.order.findFirst({
+      where: { businessId, customerId },
+      include: { items: true },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (latest === null) {
+      throw new NotFoundException('No orders found for this customer.');
+    }
+    return latest;
+  }
+
   async checkout(businessId: string, dto: CheckoutDto) {
     const existing = await this.prisma.order.findUnique({
       where: {

@@ -10,6 +10,7 @@ describe('OrdersService', () => {
   const prisma = {
     order: {
       findUnique: jest.fn(),
+      findFirst: jest.fn(),
     },
     customer: {
       findUnique: jest.fn(),
@@ -80,5 +81,37 @@ describe('OrdersService', () => {
         idempotencyKey: 'key-2',
       }),
     ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('getForCustomer returns a scoped order by id', async () => {
+    const order = { id: 'o1', customerId: 'c1', items: [] };
+    prisma.order.findFirst.mockResolvedValue(order);
+
+    await expect(service.getForCustomer('biz-1', 'c1', 'o1')).resolves.toBe(
+      order,
+    );
+    expect(prisma.order.findFirst).toHaveBeenCalledWith({
+      where: { id: 'o1', businessId: 'biz-1', customerId: 'c1' },
+      include: { items: true },
+    });
+  });
+
+  it('getForCustomer returns the latest order when id omitted', async () => {
+    const order = { id: 'o2', customerId: 'c1', items: [] };
+    prisma.order.findFirst.mockResolvedValue(order);
+
+    await expect(service.getForCustomer('biz-1', 'c1')).resolves.toBe(order);
+    expect(prisma.order.findFirst).toHaveBeenCalledWith({
+      where: { businessId: 'biz-1', customerId: 'c1' },
+      include: { items: true },
+      orderBy: { createdAt: 'desc' },
+    });
+  });
+
+  it('getForCustomer throws when no orders exist', async () => {
+    prisma.order.findFirst.mockResolvedValue(null);
+    await expect(service.getForCustomer('biz-1', 'c1')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
   });
 });

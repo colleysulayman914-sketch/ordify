@@ -24,6 +24,6 @@ export class WhatsAppProcessor extends WorkerHost {
       return;
     }
 
-    await this.whatsapp.sendStubReply(job.data);
+    await this.whatsapp.sendAiReply(job.data);
   }
 }

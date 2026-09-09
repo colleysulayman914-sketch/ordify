@@ -1,6 +1,3 @@
-export const STUB_ACK_REPLY =
-  'Thanks — we got your message. Our shopping assistant is coming soon.';
-
 export interface WhatsAppReplyJobData {
   conversationId: string;
   inboundMessageId: string;

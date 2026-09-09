@@ -1,0 +1,151 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import {
+  ConversationStatus,
+  MessageDirection,
+} from '../../generated/prisma/client';
+import { APP_CONFIG, type AppConfig } from '../../common/config';
+import { PrismaService } from '../../common/prisma';
+import { CommerceToolsService } from './ai.tools';
+import {
+  AI_PROVIDER,
+  HANDED_OFF_CUSTOMER_REPLY,
+  PROVIDER_UNAVAILABLE_REPLY,
+  type AiChatMessage,
+  type AiProvider,
+  type AiTurnContext,
+} from './ai.types';
+
+const SYSTEM_PROMPT =
+  'You are a friendly shopping buddy on WhatsApp 🛒. Chat naturally like a helpful human. Keep replies warm, clear, and short. Use emojis when they feel right 😊. Prefer line breaks over dashes or bullet hyphens. Always use tools for catalogue, cart, and orders. Never invent stock or prices.';
+
+const HISTORY_LIMIT = 20;
+
+export interface AiOrchestratorResult {
+  replyText: string;
+  provider: string;
+  skippedAi: boolean;
+}
+
+@Injectable()
+export class AiOrchestrator {
+  private readonly logger = new Logger(AiOrchestrator.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tools: CommerceToolsService,
+    @Inject(AI_PROVIDER) private readonly provider: AiProvider,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+  ) {}
+
+  /**
+   * Produce a customer-facing reply for an inbound WhatsApp message.
+   * Respects conversation hand-off; never writes commerce data itself.
+   */
+  async handleInbound(ctx: AiTurnContext): Promise<AiOrchestratorResult> {
+    const conversation = await this.prisma.conversation.findUnique({
+      where: { id: ctx.conversationId },
+    });
+    if (conversation === null) {
+      this.logger.warn(
+        { conversationId: ctx.conversationId },
+        'Conversation missing for AI turn',
+      );
+      return {
+        replyText: PROVIDER_UNAVAILABLE_REPLY,
+        provider: this.provider.name,
+        skippedAi: true,
+      };
+    }
+
+    if (conversation.status === ConversationStatus.HANDED_OFF) {
+      return {
+        replyText: HANDED_OFF_CUSTOMER_REPLY,
+        provider: this.provider.name,
+        skippedAi: true,
+      };
+    }
+
+    if (
+      this.config.AI_PROVIDER !== 'mock' &&
+      !this.hasProviderCredentials(this.config.AI_PROVIDER)
+    ) {
+      this.logger.warn(
+        { provider: this.config.AI_PROVIDER },
+        'AI provider selected without credentials',
+      );
+      return {
+        replyText: PROVIDER_UNAVAILABLE_REPLY,
+        provider: this.config.AI_PROVIDER,
+        skippedAi: true,
+      };
+    }
+
+    const history = await this.prisma.message.findMany({
+      where: { conversationId: ctx.conversationId },
+      orderBy: { createdAt: 'desc' },
+      take: HISTORY_LIMIT,
+    });
+    history.reverse();
+
+    const messages: AiChatMessage[] = history
+      .filter((m) => m.body !== null && m.body.length > 0)
+      .map((m) => ({
+        role:
+          m.direction === MessageDirection.INBOUND
+            ? ('user' as const)
+            : ('assistant' as const),
+        content: m.body!,
+      }));
+
+    try {
+      const turn = await this.provider.runTurn({
+        systemPrompt: SYSTEM_PROMPT,
+        messages,
+        tools: this.tools.definitions(),
+        maxToolRounds: this.config.AI_MAX_TOOL_ROUNDS,
+        executeTool: (name, args) =>
+          this.tools.execute(name, args, {
+            businessId: conversation.businessId,
+            customerId: conversation.customerId,
+            conversationId: conversation.id,
+            inboundMessageId: ctx.inboundMessageId,
+          }),
+      });
+
+      return {
+        replyText: turn.replyText,
+        provider: this.provider.name,
+        skippedAi: false,
+      };
+    } catch (error) {
+      this.logger.error(
+        {
+          err: error instanceof Error ? error.message : String(error),
+          provider: this.provider.name,
+        },
+        'AI provider turn failed',
+      );
+      return {
+        replyText: PROVIDER_UNAVAILABLE_REPLY,
+        provider: this.provider.name,
+        skippedAi: true,
+      };
+    }
+  }
+
+  /** Flip a conversation back to ACTIVE after human hand-off (tests / future staff UI). */
+  async releaseConversation(conversationId: string): Promise<void> {
+    await this.prisma.conversation.update({
+      where: { id: conversationId },
+      data: { status: ConversationStatus.ACTIVE },
+    });
+  }
+
+  private hasProviderCredentials(provider: 'openai'): boolean {
+    return (
+      provider === 'openai' &&
+      this.config.OPENAI_API_KEY !== undefined &&
+      this.config.OPENAI_API_KEY.length > 0
+    );
+  }
+}
