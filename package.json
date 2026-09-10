@@ -18,7 +18,7 @@
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main.js",
     "lint": "oxlint src/ test/",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && pnpm --filter commerce_web typecheck",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
     "test:watch": "node --experimental-vm-modules node_modules/jest/bin/jest.js --watch",
     "test:cov": "node --experimental-vm-modules node_modules/jest/bin/jest.js --coverage",
@@ -33,7 +33,11 @@
     "db:migrate:status": "prisma migrate status",
     "db:studio": "prisma studio",
     "db:validate": "prisma validate",
-    "db:seed": "prisma db seed"
+    "db:seed": "prisma db seed",
+    "dev:api": "pnpm start:dev",
+    "dev:web": "pnpm --filter commerce_web dev",
+    "dev": "concurrently -n api,web -c blue,magenta \"pnpm dev:api\" \"pnpm dev:web\"",
+    "build:web": "pnpm --filter commerce_web build"
   },
   "dependencies": {
     "@nestjs/bullmq": "^11.0.3",
@@ -73,6 +77,7 @@
     "@types/passport-jwt": "^4.0.1",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.0.0",
+    "concurrently": "^9.2.1",
     "husky": "^9.1.7",
     "jest": "^30.0.0",
     "oxlint": "^1.58.0",

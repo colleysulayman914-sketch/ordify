@@ -65,6 +65,9 @@ export class AuthService {
         name: true,
         platformRole: true,
         createdAt: true,
+        memberships: {
+          select: { businessId: true, role: true },
+        },
       },
     });
     if (user === null) {

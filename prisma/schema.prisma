@@ -76,11 +76,27 @@ enum PaymentSessionStatus {
 
 enum SubscriptionStatus {
   PENDING
+  TRIALING
   ACTIVE
   EXPIRED
   CANCELLED
 
   @@map("subscription_status")
+}
+
+enum SubscriptionPlanTier {
+  STARTER
+  BUSINESS
+  ENTERPRISE
+
+  @@map("subscription_plan_tier")
+}
+
+enum BillingInterval {
+  MONTHLY
+  ANNUAL
+
+  @@map("billing_interval")
 }
 
 enum InventoryTxnType {
@@ -380,15 +396,18 @@ model Payment {
 }
 
 model BusinessSubscription {
-  id                 String             @id @db.Uuid
-  businessId         String             @unique @map("business_id") @db.Uuid
-  status             SubscriptionStatus @default(PENDING)
-  amountCents        Int                @map("amount_cents")
-  currency           String             @db.VarChar(3)
-  currentPeriodStart DateTime?          @map("current_period_start") @db.Timestamptz(6)
-  currentPeriodEnd   DateTime?          @map("current_period_end") @db.Timestamptz(6)
-  createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                 String               @id @db.Uuid
+  businessId         String               @unique @map("business_id") @db.Uuid
+  status             SubscriptionStatus   @default(PENDING)
+  planTier           SubscriptionPlanTier @default(STARTER) @map("plan_tier")
+  billingInterval    BillingInterval?     @map("billing_interval")
+  amountCents        Int                  @map("amount_cents")
+  currency           String               @db.VarChar(3)
+  trialEndsAt        DateTime?            @map("trial_ends_at") @db.Timestamptz(6)
+  currentPeriodStart DateTime?            @map("current_period_start") @db.Timestamptz(6)
+  currentPeriodEnd   DateTime?            @map("current_period_end") @db.Timestamptz(6)
+  createdAt          DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   business Business              @relation(fields: [businessId], references: [id], onDelete: Cascade)
   payments SubscriptionPayment[]
@@ -405,6 +424,7 @@ model SubscriptionPayment {
   launchUrl       String?              @map("launch_url") @db.VarChar(2048)
   amountCents     Int                  @map("amount_cents")
   currency        String               @db.VarChar(3)
+  billingInterval BillingInterval?     @map("billing_interval")
   status          PaymentSessionStatus @default(PENDING)
   webhookEventId  String?              @unique @map("webhook_event_id") @db.VarChar(128)
   expiresAt       DateTime             @map("expires_at") @db.Timestamptz(6)

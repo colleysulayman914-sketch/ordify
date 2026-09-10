@@ -7,8 +7,10 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import {
+  BillingInterval,
   PaymentSessionStatus,
   Prisma,
+  SubscriptionPlanTier,
   SubscriptionStatus,
 } from '../../generated/prisma/client';
 import { APP_CONFIG, type AppConfig } from '../../common/config';
@@ -25,6 +27,17 @@ import {
   type SubscriptionCheckoutSummary,
   type SubscriptionSummary,
 } from './subscription.types';
+
+type SubscriptionRecord = {
+  status: SubscriptionStatus;
+  planTier: SubscriptionPlanTier;
+  billingInterval: BillingInterval | null;
+  amountCents: number;
+  currency: string;
+  trialEndsAt: Date | null;
+  currentPeriodStart: Date | null;
+  currentPeriodEnd: Date | null;
+};
 
 @Injectable()
 export class SubscriptionsService {
@@ -44,13 +57,21 @@ export class SubscriptionsService {
   }
 
   async createPendingForBusiness(businessId: string): Promise<void> {
+    const now = new Date();
+    const trialDays = this.config.SUBSCRIPTION_TRIAL_DAYS;
+    const trialEndsAt = new Date(now.getTime() + trialDays * 24 * 60 * 60_000);
+
     await this.prisma.businessSubscription.create({
       data: {
         id: newId(),
         businessId,
-        status: SubscriptionStatus.PENDING,
-        amountCents: this.config.SUBSCRIPTION_PRICE_CENTS,
+        status: SubscriptionStatus.TRIALING,
+        planTier: SubscriptionPlanTier.STARTER,
+        amountCents: 0,
         currency: this.config.SUBSCRIPTION_CURRENCY,
+        trialEndsAt,
+        currentPeriodStart: now,
+        currentPeriodEnd: trialEndsAt,
       },
     });
   }
@@ -72,11 +93,16 @@ export class SubscriptionsService {
     if (subscription === null) {
       throw new NotFoundException('Subscription not found for this business.');
     }
+    return this.summarize(subscription);
+  }
+
+  summarize(subscription: SubscriptionRecord): SubscriptionSummary {
     return this.toSummary(subscription);
   }
 
   async createCheckout(
     businessId: string,
+    interval: BillingInterval = BillingInterval.MONTHLY,
   ): Promise<SubscriptionCheckoutSummary> {
     const subscription = await this.prisma.businessSubscription.findUnique({
       where: { businessId },
@@ -85,7 +111,7 @@ export class SubscriptionsService {
       throw new NotFoundException('Subscription not found for this business.');
     }
 
-    if (this.isSubscriptionActive(subscription)) {
+    if (this.isPaidBusinessActive(subscription)) {
       throw new BadRequestException('Subscription is already active.');
     }
 
@@ -93,6 +119,7 @@ export class SubscriptionsService {
       where: {
         subscriptionId: subscription.id,
         status: PaymentSessionStatus.PENDING,
+        billingInterval: interval,
         expiresAt: { gt: new Date() },
       },
       orderBy: { createdAt: 'desc' },
@@ -101,8 +128,8 @@ export class SubscriptionsService {
       return this.toCheckoutSummary(pending);
     }
 
-    const amountCents = subscription.amountCents;
-    const currency = subscription.currency;
+    const amountCents = this.checkoutAmountCents(interval);
+    const currency = this.config.SUBSCRIPTION_CURRENCY;
     const amount = formatWaveAmount(amountCents, currency);
     const paymentId = newId();
     const clientReference = `${SUBSCRIPTION_CLIENT_REF_PREFIX}${paymentId}`;
@@ -140,6 +167,7 @@ export class SubscriptionsService {
           launchUrl: session.wave_launch_url,
           amountCents,
           currency,
+          billingInterval: interval,
           status: PaymentSessionStatus.PENDING,
           expiresAt: sessionExpires,
         },
@@ -153,6 +181,7 @@ export class SubscriptionsService {
           where: {
             subscriptionId: subscription.id,
             status: PaymentSessionStatus.PENDING,
+            billingInterval: interval,
             expiresAt: { gt: new Date() },
           },
           orderBy: { createdAt: 'desc' },
@@ -197,10 +226,19 @@ export class SubscriptionsService {
   }
 
   async expireDueSubscriptions(): Promise<number> {
+    const now = new Date();
     const due = await this.prisma.businessSubscription.findMany({
       where: {
-        status: SubscriptionStatus.ACTIVE,
-        currentPeriodEnd: { lt: new Date() },
+        OR: [
+          {
+            status: SubscriptionStatus.ACTIVE,
+            currentPeriodEnd: { lt: now },
+          },
+          {
+            status: SubscriptionStatus.TRIALING,
+            currentPeriodEnd: { lt: now },
+          },
+        ],
       },
       take: 50,
     });
@@ -210,7 +248,7 @@ export class SubscriptionsService {
       const result = await this.prisma.businessSubscription.updateMany({
         where: {
           id: subscription.id,
-          status: SubscriptionStatus.ACTIVE,
+          status: subscription.status,
         },
         data: { status: SubscriptionStatus.EXPIRED },
       });
@@ -260,7 +298,12 @@ export class SubscriptionsService {
 
     this.assertWebhookPaymentPayload(payload, payment);
 
-    const periodMs = this.config.SUBSCRIPTION_PERIOD_DAYS * 24 * 60 * 60_000;
+    const interval = payment.billingInterval ?? BillingInterval.MONTHLY;
+    const periodDays =
+      interval === BillingInterval.ANNUAL
+        ? this.config.SUBSCRIPTION_ANNUAL_PERIOD_DAYS
+        : this.config.SUBSCRIPTION_PERIOD_DAYS;
+    const periodMs = periodDays * 24 * 60 * 60_000;
     const now = new Date();
     const periodEnd = new Date(now.getTime() + periodMs);
 
@@ -283,6 +326,10 @@ export class SubscriptionsService {
         where: { id: payment.subscriptionId },
         data: {
           status: SubscriptionStatus.ACTIVE,
+          planTier: SubscriptionPlanTier.BUSINESS,
+          billingInterval: interval,
+          amountCents: payment.amountCents,
+          trialEndsAt: null,
           currentPeriodStart: now,
           currentPeriodEnd: periodEnd,
         },
@@ -363,32 +410,49 @@ export class SubscriptionsService {
     }
   }
 
-  private isSubscriptionActive(subscription: {
-    status: SubscriptionStatus;
-    currentPeriodEnd: Date | null;
-  }): boolean {
+  private checkoutAmountCents(interval: BillingInterval): number {
+    return interval === BillingInterval.ANNUAL
+      ? this.config.SUBSCRIPTION_ANNUAL_PRICE_CENTS
+      : this.config.SUBSCRIPTION_PRICE_CENTS;
+  }
+
+  private isPaidBusinessActive(subscription: SubscriptionRecord): boolean {
     return (
       subscription.status === SubscriptionStatus.ACTIVE &&
+      subscription.planTier === SubscriptionPlanTier.BUSINESS &&
       subscription.currentPeriodEnd !== null &&
       subscription.currentPeriodEnd > new Date()
     );
   }
 
-  private toSummary(subscription: {
-    status: SubscriptionStatus;
-    amountCents: number;
-    currency: string;
-    currentPeriodStart: Date | null;
-    currentPeriodEnd: Date | null;
-  }): SubscriptionSummary {
+  private isOnTrial(subscription: SubscriptionRecord): boolean {
+    return (
+      subscription.status === SubscriptionStatus.TRIALING &&
+      subscription.currentPeriodEnd !== null &&
+      subscription.currentPeriodEnd > new Date()
+    );
+  }
+
+  private isSubscriptionActive(subscription: SubscriptionRecord): boolean {
+    return (
+      this.isPaidBusinessActive(subscription) || this.isOnTrial(subscription)
+    );
+  }
+
+  private toSummary(subscription: SubscriptionRecord): SubscriptionSummary {
+    const onTrial = this.isOnTrial(subscription);
     const active = this.isSubscriptionActive(subscription);
     return {
       status: subscription.status,
+      planTier: subscription.planTier,
+      billingInterval: subscription.billingInterval,
       amountCents: subscription.amountCents,
       currency: subscription.currency,
+      trialEndsAt: subscription.trialEndsAt,
       currentPeriodStart: subscription.currentPeriodStart,
       currentPeriodEnd: subscription.currentPeriodEnd,
       active,
+      onTrial,
       checkoutRequired: !active,
     };
   }
@@ -401,6 +465,7 @@ export class SubscriptionsService {
     expiresAt: Date;
     amountCents: number;
     currency: string;
+    billingInterval: BillingInterval | null;
   }): SubscriptionCheckoutSummary {
     const now = new Date();
     const isLive =
@@ -415,6 +480,7 @@ export class SubscriptionsService {
       expiresAt: payment.expiresAt,
       amountCents: payment.amountCents,
       currency: payment.currency,
+      billingInterval: payment.billingInterval ?? BillingInterval.MONTHLY,
     };
   }
 }

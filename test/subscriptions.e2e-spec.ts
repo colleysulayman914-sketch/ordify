@@ -19,6 +19,10 @@ describe('Platform subscriptions (e2e)', () => {
     process.env.WAVE_WEBHOOK_SECRET = WEBHOOK_SECRET;
     process.env.SUBSCRIPTION_PRICE_CENTS =
       process.env.SUBSCRIPTION_PRICE_CENTS ?? '99900';
+    process.env.SUBSCRIPTION_ANNUAL_PRICE_CENTS =
+      process.env.SUBSCRIPTION_ANNUAL_PRICE_CENTS ?? '1198800';
+    process.env.SUBSCRIPTION_TRIAL_DAYS =
+      process.env.SUBSCRIPTION_TRIAL_DAYS ?? '7';
 
     const moduleFixture = await Test.createTestingModule({
       imports: [AppModule],
@@ -44,27 +48,30 @@ describe('Platform subscriptions (e2e)', () => {
       })
       .expect(201);
     businessId = business.body.id as string;
-    expect(business.body.subscription.checkoutRequired).toBe(true);
+    expect(business.body.subscription.active).toBe(true);
+    expect(business.body.subscription.onTrial).toBe(true);
+    expect(business.body.subscription.checkoutRequired).toBe(false);
+    expect(business.body.subscription.planTier).toBe('STARTER');
   });
 
   afterAll(async () => {
     await app.close();
   });
 
-  it('blocks product creation without active subscription', async () => {
+  it('allows product creation during Starter trial', async () => {
     await request(app.getHttpServer())
       .post(`/v1/businesses/${businessId}/products`)
       .set('Authorization', `Bearer ${accessToken}`)
       .send({
-        name: 'Blocked Widget',
+        name: 'Trial Widget',
         priceCents: 1000,
-        sku: `BLK-${Date.now()}`,
+        sku: `TRL-${Date.now()}`,
         initialAvailable: 1,
       })
-      .expect(403);
+      .expect(201);
   });
 
-  it('activates subscription via Wave checkout webhook', async () => {
+  it('activates Business subscription via Wave checkout webhook', async () => {
     await activateSubscriptionForBusiness(
       app,
       businessId,
@@ -78,10 +85,13 @@ describe('Platform subscriptions (e2e)', () => {
       .expect(200);
 
     expect(status.body.active).toBe(true);
+    expect(status.body.onTrial).toBe(false);
     expect(status.body.checkoutRequired).toBe(false);
+    expect(status.body.planTier).toBe('BUSINESS');
+    expect(status.body.billingInterval).toBe('MONTHLY');
   });
 
-  it('allows product creation after subscription is active', async () => {
+  it('allows product creation after Business subscription is active', async () => {
     await request(app.getHttpServer())
       .post(`/v1/businesses/${businessId}/products`)
       .set('Authorization', `Bearer ${accessToken}`)
