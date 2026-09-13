@@ -32,7 +32,7 @@ function formatIssues(error: z.ZodError): string {
     `Environment validation failed (${lines.length} problem${lines.length === 1 ? '' : 's'}):`,
     ...lines,
     '',
-    'Copy .env.example to .env and fill in the values it lists. The app refuses',
+    'Copy apps/api/.env.example to apps/api/.env and fill in the values it lists. The app refuses',
     'to start rather than boot with a missing or malformed variable.',
   ].join('\n');
 }

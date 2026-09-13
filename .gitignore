@@ -1,10 +1,13 @@
 node_modules
 # Keep environment variables out of version control
 .env
+apps/api/.env
+apps/web/.env.local
 
-/src/generated/prisma
+apps/api/src/generated/prisma
 *.tsbuildinfo
 bash.exe.stackdump
+_recovered/
 /.agents/
 /.claude/
 /.cursor/
@@ -12,3 +15,5 @@ bash.exe.stackdump
 /.idea/
 /.windsurf/
 /dist/
+apps/api/dist/
+apps/web/.next/

@@ -222,7 +222,7 @@ jobs:
       # Exits 2 when the two disagree, which fails the step.
       - name: Schema matches the migrations
         run: |
-          pnpm exec prisma migrate diff \
+          pnpm --filter commerce_api exec prisma migrate diff \
             --from-config-datasource \
             --to-schema ./prisma/schema.prisma \
             --exit-code
