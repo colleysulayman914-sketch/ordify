@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Inject,
   Injectable,
@@ -10,6 +11,7 @@ import { newId } from '../../common/ids';
 import { PrismaService } from '../../common/prisma';
 import type { LoginDto } from './dto/login.dto';
 import type { RegisterDto } from './dto/register.dto';
+import type { UpdateProfileDto } from './dto/update-profile.dto';
 import { hashPassword, verifyPassword } from './password';
 
 @Injectable()
@@ -63,6 +65,7 @@ export class AuthService {
         id: true,
         email: true,
         name: true,
+        avatarUrl: true,
         platformRole: true,
         createdAt: true,
         memberships: {
@@ -74,6 +77,57 @@ export class AuthService {
       throw new UnauthorizedException('User no longer exists.');
     }
     return user;
+  }
+
+  async updateProfile(userId: string, dto: UpdateProfileDto) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (user === null) {
+      throw new UnauthorizedException('User no longer exists.');
+    }
+
+    const changingPassword =
+      dto.currentPassword !== undefined || dto.newPassword !== undefined;
+    if (changingPassword) {
+      if (
+        dto.currentPassword === undefined ||
+        dto.currentPassword.length === 0 ||
+        dto.newPassword === undefined ||
+        dto.newPassword.length === 0
+      ) {
+        throw new BadRequestException(
+          'Current password and new password are required to change password.',
+        );
+      }
+      const ok = await verifyPassword(dto.currentPassword, user.passwordHash);
+      if (!ok) {
+        throw new UnauthorizedException('Current password is incorrect.');
+      }
+    }
+
+    if (dto.avatarUrl === undefined && !changingPassword) {
+      throw new BadRequestException('No profile changes provided.');
+    }
+
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        ...(dto.avatarUrl !== undefined ? { avatarUrl: dto.avatarUrl } : {}),
+        ...(changingPassword && dto.newPassword !== undefined
+          ? { passwordHash: await hashPassword(dto.newPassword) }
+          : {}),
+      },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        avatarUrl: true,
+        platformRole: true,
+        createdAt: true,
+        memberships: {
+          select: { businessId: true, role: true },
+        },
+      },
+    });
   }
 
   private tokenResponse(userId: string, email: string) {

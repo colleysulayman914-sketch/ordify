@@ -1,6 +1,4 @@
-import { DashboardHeader } from '@/components/dashboard/DashboardHeader';
-import { MobileDashboardNav } from '@/components/dashboard/MobileDashboardNav';
-import { Sidebar } from '@/components/dashboard/Sidebar';
+import { AdminShell } from '@/components/dashboard/AdminShell';
 import { apiFetch } from '@/lib/api';
 import type { Business, UserMe } from '@/lib/types';
 
@@ -17,13 +15,13 @@ export default async function BusinessLayout({ children, params }: LayoutProps) 
   ]);
 
   return (
-    <div className="flex min-h-screen flex-col" style={{ background: 'var(--bg-light)' }}>
-      <DashboardHeader userName={user.name} />
-      <MobileDashboardNav businessId={businessId} businessName={business.name} />
-      <div className="flex flex-1 flex-col md:flex-row">
-        <Sidebar businessId={businessId} businessName={business.name} />
-        <main className="dashboard-main">{children}</main>
-      </div>
-    </div>
+    <AdminShell
+      businessId={businessId}
+      businessName={business.name}
+      userName={user.name ?? user.email}
+      avatarUrl={user.avatarUrl}
+    >
+      {children}
+    </AdminShell>
   );
 }

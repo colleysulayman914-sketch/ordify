@@ -1,7 +1,9 @@
 export const dashboardLinks = [
-  { href: '', label: 'Overview' },
-  { href: '/subscription', label: 'Subscription' },
-  { href: '/products', label: 'Products' },
-  { href: '/categories', label: 'Categories' },
-  { href: '/inventory', label: 'Inventory' },
+  { href: '', label: 'Overview', icon: 'overview' },
+  { href: '/products', label: 'Products', icon: 'products' },
+  { href: '/categories', label: 'Categories', icon: 'categories' },
+  { href: '/inventory', label: 'Inventory', icon: 'inventory' },
+  { href: '/subscription', label: 'Subscription', icon: 'subscription' },
 ] as const;
+
+export type DashboardIcon = (typeof dashboardLinks)[number]['icon'];

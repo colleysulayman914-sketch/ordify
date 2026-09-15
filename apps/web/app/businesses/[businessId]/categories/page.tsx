@@ -1,4 +1,5 @@
 import { createCategory, deleteCategory } from '@/lib/actions/categories';
+import { PageHeader } from '@/components/dashboard/PageHeader';
 import { apiFetch } from '@/lib/api';
 import { requireActiveSubscription } from '@/lib/subscription-guard';
 import type { Category } from '@/lib/types';
@@ -16,30 +17,47 @@ export default async function CategoriesPage({ params }: PageProps) {
 
   return (
     <div>
-      <h1 className="page-title">Categories</h1>
-      <p className="page-subtitle">Group products for easier browsing.</p>
+      <PageHeader
+        title="Categories"
+        crumbs={[
+          { label: 'Dashboard', href: `/businesses/${businessId}` },
+          { label: 'Categories' },
+        ]}
+      />
 
-      <form action={create} className="card mt-8 flex flex-wrap items-end gap-4">
-        <div className="min-w-[240px] flex-1">
-          <label className="label" htmlFor="name">Category name</label>
-          <input className="input" id="name" name="name" required />
+      <div className="admin-main">
+        <form action={create} className="admin-panel">
+          <div className="admin-panel__head">
+            <h2 className="admin-panel__title">Add category</h2>
+          </div>
+          <div className="admin-panel__body admin-inline-form">
+            <div className="admin-inline-form__field">
+              <label className="label" htmlFor="name">Category name</label>
+              <input className="input" id="name" name="name" required />
+            </div>
+            <button type="submit" className="btn-primary">Add category</button>
+          </div>
+        </form>
+
+        <div className="admin-panel">
+          <div className="admin-panel__head">
+            <h2 className="admin-panel__title">All categories</h2>
+          </div>
+          <ul className="admin-list">
+            {categories.length === 0 && (
+              <li className="admin-list__empty">No categories yet.</li>
+            )}
+            {categories.map((category) => (
+              <li key={category.id} className="admin-list__row">
+                <span className="admin-list__title">{category.name}</span>
+                <form action={deleteCategory.bind(null, businessId, category.id)}>
+                  <button type="submit" className="admin-link-danger">Delete</button>
+                </form>
+              </li>
+            ))}
+          </ul>
         </div>
-        <button type="submit" className="btn-primary">Add category</button>
-      </form>
-
-      <ul className="mt-8 space-y-3">
-        {categories.length === 0 && <li className="card text-[var(--text-muted)]">No categories yet.</li>}
-        {categories.map((category) => (
-          <li key={category.id} className="card flex items-center justify-between">
-            <span className="font-medium">{category.name}</span>
-            <form action={deleteCategory.bind(null, businessId, category.id)}>
-              <button type="submit" className="text-sm font-medium text-red-600 hover:underline">
-                Delete
-              </button>
-            </form>
-          </li>
-        ))}
-      </ul>
+      </div>
     </div>
   );
 }

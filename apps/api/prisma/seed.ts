@@ -4,6 +4,8 @@ import {
   PrismaClient,
   BusinessRole,
   PlatformRole,
+  SubscriptionPlanTier,
+  SubscriptionStatus,
 } from '../src/generated/prisma/client';
 import { hashPassword } from '../src/modules/auth/password';
 import { newId } from '../src/common/ids';
@@ -11,12 +13,13 @@ import { newId } from '../src/common/ids';
 /**
  * Local seed — platform SUPER_ADMIN + one demo owner/business.
  *
- * Credentials documented in README / .env.example (dev fixtures only).
+ * Credentials from env (see .env.example); defaults are local fixtures only.
  */
 
-const ADMIN_EMAIL = 'admin@example.com';
-const OWNER_EMAIL = 'owner@example.com';
-const SEED_BUSINESS_SLUG = 'seed-shop';
+const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? 'admin@example.com';
+const OWNER_EMAIL = process.env.SEED_OWNER_EMAIL ?? 'owner@example.com';
+const SEED_BUSINESS_SLUG = process.env.SEED_BUSINESS_SLUG ?? 'seed-shop';
+const SEED_BUSINESS_NAME = process.env.SEED_BUSINESS_NAME ?? 'Seed Shop';
 
 async function main() {
   if (process.env.NODE_ENV === 'production') {
@@ -84,7 +87,7 @@ async function main() {
       business = await prisma.business.create({
         data: {
           id: newId(),
-          name: 'Seed Shop',
+          name: SEED_BUSINESS_NAME,
           slug: SEED_BUSINESS_SLUG,
           ...(seedPhoneNumberId !== undefined && seedPhoneNumberId.length > 0
             ? { whatsappPhoneNumberId: seedPhoneNumberId }
@@ -114,9 +117,43 @@ async function main() {
       update: { role: BusinessRole.OWNER },
     });
 
+    const trialDays = Number(process.env.SUBSCRIPTION_TRIAL_DAYS ?? 7);
+    const currency = process.env.SUBSCRIPTION_CURRENCY ?? 'GMD';
+    const now = new Date();
+    const trialEndsAt = new Date(
+      now.getTime() + trialDays * 24 * 60 * 60 * 1000,
+    );
+
+    await prisma.businessSubscription.upsert({
+      where: { businessId: business.id },
+      create: {
+        id: newId(),
+        businessId: business.id,
+        status: SubscriptionStatus.TRIALING,
+        planTier: SubscriptionPlanTier.STARTER,
+        amountCents: 0,
+        currency,
+        trialEndsAt,
+        currentPeriodStart: now,
+        currentPeriodEnd: trialEndsAt,
+      },
+      update: {
+        status: SubscriptionStatus.TRIALING,
+        planTier: SubscriptionPlanTier.STARTER,
+        amountCents: 0,
+        currency,
+        trialEndsAt,
+        currentPeriodStart: now,
+        currentPeriodEnd: trialEndsAt,
+      },
+    });
+
     console.log(`Seeded SUPER_ADMIN ${ADMIN_EMAIL} (${admin.id})`);
     console.log(`Seeded owner ${OWNER_EMAIL}`);
     console.log(`Seeded business ${business.slug} (${business.id})`);
+    console.log(
+      `Seeded trial subscription through ${trialEndsAt.toISOString()}`,
+    );
   } finally {
     await prisma.$disconnect();
   }

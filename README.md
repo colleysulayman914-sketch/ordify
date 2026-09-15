@@ -50,12 +50,12 @@ Root scripts delegate to workspace packages via `pnpm --filter`.
 pnpm db:seed
 ```
 
-Login fixtures (`pnpm db:seed`):
+Login fixtures (`pnpm db:seed`; emails/password from `apps/api/.env`):
 
 | Role | Email | Password |
 |------|-------|----------|
-| Platform `SUPER_ADMIN` | `admin@example.com` | `password123` |
-| Shop `OWNER` | `owner@example.com` | `password123` |
+| Platform `SUPER_ADMIN` | `SEED_ADMIN_EMAIL` (default `admin@example.com`) | `SEED_PASSWORD` |
+| Shop `OWNER` | `SEED_OWNER_EMAIL` (default `owner@example.com`) | `SEED_PASSWORD` |
 
 Platform admin can list all businesses: `GET /v1/admin/businesses`.
 
