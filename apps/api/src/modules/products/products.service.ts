@@ -3,10 +3,15 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { Prisma } from '../../generated/prisma/client';
 import { newId } from '../../common/ids';
 import { PrismaService } from '../../common/prisma';
 import type { CreateProductDto } from './dto/create-product.dto';
+import type { ListProductsQueryDto } from './dto/list-products-query.dto';
 import type { UpdateProductDto } from './dto/update-product.dto';
+
+const DEFAULT_PAGE = 1;
+const DEFAULT_PAGE_SIZE = 10;
 
 @Injectable()
 export class ProductsService {
@@ -66,8 +71,58 @@ export class ProductsService {
     });
   }
 
-  list(businessId: string, query?: string) {
-    return this.search({ businessId, query });
+  async list(businessId: string, query: ListProductsQueryDto = {}) {
+    const page = query.page ?? DEFAULT_PAGE;
+    const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
+    const q = query.q?.trim();
+    const categoryId = query.categoryId;
+
+    const where: Prisma.ProductWhereInput = {
+      businessId,
+      ...(categoryId !== undefined ? { categoryId } : {}),
+      ...(q !== undefined && q.length > 0
+        ? {
+            OR: [
+              { name: { contains: q, mode: 'insensitive' } },
+              { sku: { contains: q, mode: 'insensitive' } },
+              { description: { contains: q, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+    };
+
+    const [total, activeCount, stockAgg] = await Promise.all([
+      this.prisma.product.count({ where }),
+      this.prisma.product.count({ where: { businessId, active: true } }),
+      this.prisma.inventory.aggregate({
+        where: { product: { businessId } },
+        _sum: { available: true },
+      }),
+    ]);
+
+    const pageCount = total === 0 ? 0 : Math.ceil(total / pageSize);
+    const safePage =
+      pageCount === 0 ? 1 : Math.min(Math.max(page, 1), pageCount);
+
+    const items = await this.prisma.product.findMany({
+      where,
+      include: { inventory: true },
+      orderBy: { createdAt: 'desc' },
+      skip: (safePage - 1) * pageSize,
+      take: pageSize,
+    });
+
+    return {
+      items,
+      total,
+      page: safePage,
+      pageSize,
+      pageCount,
+      summary: {
+        activeCount,
+        stockTotal: stockAgg._sum.available ?? 0,
+      },
+    };
   }
 
   search(input: { businessId: string; query?: string }) {

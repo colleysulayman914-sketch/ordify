@@ -1,37 +1,46 @@
-import Link from 'next/link';
+import { PageHeader } from '@/components/dashboard/PageHeader';
 import { createBusiness } from '@/lib/actions/businesses';
 
 export default function NewBusinessPage() {
   return (
-    <div className="min-h-screen" style={{ background: 'var(--bg-light)' }}>
-      <div className="dashboard-page mx-auto max-w-lg">
-        <Link href="/businesses" className="text-sm font-medium text-[var(--primary-pink)]">
-          ← Back
-        </Link>
-        <h1 className="page-title mt-4">Create business</h1>
-        <form action={createBusiness} className="card mt-6 space-y-4">
-          <div>
-            <label className="label" htmlFor="name">Business name</label>
-            <input className="input" id="name" name="name" required />
+    <div className="admin-shell admin-shell--simple">
+      <div className="admin-body">
+        <main className="admin-content">
+          <PageHeader
+            title="Create business"
+            crumbs={[{ label: 'New business' }]}
+          />
+          <div className="admin-main admin-content--narrow">
+            <form action={createBusiness} className="admin-panel">
+              <div className="admin-panel__head">
+                <h2 className="admin-panel__title">Business details</h2>
+              </div>
+              <div className="admin-panel__body" style={{ display: 'grid', gap: '1rem' }}>
+                <div>
+                  <label className="label" htmlFor="name">Business name</label>
+                  <input className="input" id="name" name="name" required />
+                </div>
+                <div>
+                  <label className="label" htmlFor="slug">Slug</label>
+                  <input
+                    className="input"
+                    id="slug"
+                    name="slug"
+                    pattern="^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                    placeholder="my-shop"
+                    required
+                  />
+                  <p className="admin-muted" style={{ marginTop: '0.35rem', fontSize: '12px' }}>
+                    Lowercase letters, numbers, and hyphens only.
+                  </p>
+                </div>
+                <div>
+                  <button type="submit" className="btn-primary">Create business</button>
+                </div>
+              </div>
+            </form>
           </div>
-          <div>
-            <label className="label" htmlFor="slug">Slug</label>
-            <input
-              className="input"
-              id="slug"
-              name="slug"
-              pattern="^[a-z0-9]+(?:-[a-z0-9]+)*$"
-              placeholder="my-shop"
-              required
-            />
-            <p className="mt-1 text-xs text-[var(--text-muted)]">
-              Lowercase letters, numbers, and hyphens only.
-            </p>
-          </div>
-          <button type="submit" className="btn-primary btn-block">
-            Create business
-          </button>
-        </form>
+        </main>
       </div>
     </div>
   );

@@ -3,17 +3,18 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
+import { toast } from 'react-toastify';
+import { EyeIcon, EyeOffIcon } from '@/components/icons/EyeIcon';
 import { Logo } from '@/components/marketing/Logo';
 
 export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setError(null);
     setLoading(true);
     const form = new FormData(e.currentTarget);
     const payload =
@@ -21,19 +22,43 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
         ? { email: String(form.get('email')), password: String(form.get('password')) }
         : { email: String(form.get('email')), password: String(form.get('password')), name: String(form.get('name')) };
 
-    const res = await fetch(`/api/auth/${mode}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    setLoading(false);
-    if (!res.ok) {
-      const data = (await res.json()) as { message?: string | string[] };
-      setError(Array.isArray(data.message) ? data.message.join(', ') : (data.message ?? 'Something went wrong'));
-      return;
+    try {
+      const res = await fetch(`/api/auth/${mode}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        let message = 'Something went wrong';
+        try {
+          const data = (await res.json()) as { message?: string | string[] };
+          message = Array.isArray(data.message)
+            ? data.message.join(', ')
+            : (data.message ?? message);
+        } catch {
+          /* keep fallback */
+        }
+        toast.error(message);
+        return;
+      }
+
+      toast.success(mode === 'login' ? 'Signed in successfully' : 'Account created successfully');
+      const data = (await res.json().catch(() => null)) as {
+        redirectTo?: string;
+      } | null;
+      const next = searchParams.get('next');
+      router.push(
+        next !== null && next.length > 0
+          ? next
+          : (data?.redirectTo ?? '/businesses'),
+      );
+      router.refresh();
+    } catch {
+      toast.error('Unable to reach the server. Please try again.');
+    } finally {
+      setLoading(false);
     }
-    router.push(searchParams.get('next') ?? '/businesses');
-    router.refresh();
   }
 
   return (
@@ -55,9 +80,27 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
         </div>
         <div className="auth-field">
           <label className="label" htmlFor="password">Password</label>
-          <input className="input" id="password" name="password" type="password" minLength={8} required autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />
+          <div className="auth-password">
+            <input
+              className="input auth-password__input"
+              id="password"
+              name="password"
+              type={showPassword ? 'text' : 'password'}
+              minLength={8}
+              required
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+            />
+            <button
+              type="button"
+              className="auth-password__toggle"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              aria-pressed={showPassword}
+            >
+              {showPassword ? <EyeOffIcon /> : <EyeIcon />}
+            </button>
+          </div>
         </div>
-        {error && <p className="auth-error">{error}</p>}
         <button type="submit" className="btn-primary btn-block" disabled={loading}>
           {loading ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Register'}
         </button>

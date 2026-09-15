@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { DashboardNavIcon } from '@/components/icons/DashboardNavIcon';
+import { Logo } from '@/components/marketing/Logo';
 import { dashboardLinks } from '@/lib/dashboard-nav';
 
 export function Sidebar({ businessId, businessName }: { businessId: string; businessName: string }) {
@@ -9,12 +11,22 @@ export function Sidebar({ businessId, businessName }: { businessId: string; busi
   const base = `/businesses/${businessId}`;
 
   return (
-    <aside className="dashboard-sidebar hidden w-64 shrink-0 flex-col border-r border-[var(--border)] bg-white md:flex">
-      <div className="border-b border-[var(--border)] px-5 py-4">
-        <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">Business</p>
-        <p className="mt-1 truncate font-semibold text-[var(--text-dark)]">{businessName}</p>
+    <aside className="admin-sidebar">
+      <div className="admin-sidebar__brand">
+        <Logo size="sidebar" className="admin-sidebar__logo" />
       </div>
-      <nav className="flex-1 space-y-1 p-3">
+
+      <div className="admin-sidebar__profile">
+        <div className="admin-sidebar__avatar" aria-hidden>
+          {businessName.slice(0, 1).toUpperCase()}
+        </div>
+        <div className="admin-sidebar__profile-copy">
+          <p className="admin-sidebar__profile-name">{businessName}</p>
+          <p className="admin-sidebar__profile-role">Business dashboard</p>
+        </div>
+      </div>
+
+      <nav className="admin-sidebar__nav" aria-label="Business navigation">
         {dashboardLinks.map((link) => {
           const href = link.href === '' ? base : `${base}${link.href}`;
           const active =
@@ -25,21 +37,14 @@ export function Sidebar({ businessId, businessName }: { businessId: string; busi
             <Link
               key={link.href}
               href={href}
-              className={`block rounded-lg px-3 py-2 text-sm font-medium transition ${active ? 'bg-[var(--accent-soft)] text-[var(--brand-red)]' : 'text-[var(--text-muted)] hover:bg-[var(--accent-soft)]'}`}
+              className={`admin-nav__link${active ? ' admin-nav__link--active' : ''}`}
             >
-              {link.label}
+              <DashboardNavIcon name={link.icon} />
+              <span>{link.label}</span>
             </Link>
           );
         })}
       </nav>
-      <div className="border-t border-[var(--border)] p-3">
-        <Link
-          href="/businesses"
-          className="block rounded-lg px-3 py-2 text-sm font-medium text-[var(--text-muted)] hover:bg-[var(--accent-soft)]"
-        >
-          ← All businesses
-        </Link>
-      </div>
     </aside>
   );
 }

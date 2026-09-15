@@ -8,10 +8,17 @@
   --primary-pink-hover: var(--brand-red-hover);
   --text-dark: var(--brand-black);
   --text-muted: #525252;
-  --bg-light: #f8f8f8;
+  --bg-light: #f4f5f7;
   --accent-soft: #fff0f0;
   --white: #ffffff;
   --border: #e5e5e5;
+  --admin-sidebar: #1f2430;
+  --admin-sidebar-border: rgba(255, 255, 255, 0.06);
+  --admin-topbar: #ffffff;
+  --admin-panel: #ffffff;
+  --admin-teal: #1abc9c;
+  --admin-amber: #f39c12;
+  --admin-slate: #5d6d7e;
   --hero-gradient: radial-gradient(
     ellipse 80% 60% at 50% 100%,
     rgba(232, 34, 31, 0.07) 0%,
@@ -298,17 +305,77 @@ body {
 }
 
 .auth-page {
+  position: relative;
   display: flex;
   min-height: 100vh;
   align-items: center;
   justify-content: center;
   padding: 2rem 1.5rem;
-  background: var(--hero-gradient), var(--bg-light);
+  overflow: hidden;
+  isolation: isolate;
+  background-color: #0a0a0a;
+}
+
+.auth-page__media {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.auth-page__image {
+  object-fit: cover;
+  object-position: center;
+  transform: scale(1.06);
+  animation: auth-media-drift 28s ease-in-out infinite alternate;
+}
+
+.auth-page__gradient {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      115deg,
+      rgba(10, 10, 10, 0.88) 0%,
+      rgba(10, 10, 10, 0.72) 38%,
+      rgba(232, 34, 31, 0.28) 68%,
+      rgba(10, 10, 10, 0.78) 100%
+    ),
+    linear-gradient(
+      to top,
+      rgba(10, 10, 10, 0.92) 0%,
+      rgba(10, 10, 10, 0.45) 42%,
+      rgba(10, 10, 10, 0.2) 100%
+    ),
+    radial-gradient(
+      ellipse 70% 55% at 70% 35%,
+      rgba(232, 34, 31, 0.35) 0%,
+      transparent 65%
+    );
+}
+
+.auth-page__glow {
+  position: absolute;
+  inset: auto -10% -20% auto;
+  width: min(70vw, 36rem);
+  height: min(70vw, 36rem);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(232, 34, 31, 0.32) 0%,
+    rgba(232, 34, 31, 0.08) 42%,
+    transparent 70%
+  );
+  filter: blur(8px);
+  animation: auth-glow-pulse 7s ease-in-out infinite;
 }
 
 .auth-page__inner {
+  position: relative;
+  z-index: 1;
   width: 100%;
   max-width: 440px;
+  animation: auth-card-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .logo-link {
@@ -336,20 +403,70 @@ body {
 }
 
 .auth-page__back a {
-  color: var(--text-muted);
+  color: rgba(255, 255, 255, 0.78);
   text-decoration: none;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.45);
+  transition: color 0.2s ease;
 }
 
 .auth-page__back a:hover {
-  color: var(--brand-red);
+  color: #fff;
 }
 
 .auth-card {
-  border: 1px solid rgba(232, 34, 31, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.55);
   border-radius: 1.5rem;
-  background-color: var(--white);
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   padding: 2rem;
-  box-shadow: 0 20px 50px rgba(10, 10, 10, 0.08);
+  box-shadow:
+    0 28px 70px rgba(0, 0, 0, 0.45),
+    0 0 0 1px rgba(232, 34, 31, 0.08);
+}
+
+@keyframes auth-card-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes auth-media-drift {
+  from {
+    transform: scale(1.06) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1.12) translate3d(-1.5%, -1%, 0);
+  }
+}
+
+@keyframes auth-glow-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    opacity: 0.9;
+    transform: translate3d(-4%, -3%, 0) scale(1.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-page__image,
+  .auth-page__glow,
+  .auth-page__inner {
+    animation: none;
+  }
+
+  .auth-page__image {
+    transform: scale(1.04);
+  }
 }
 
 .pricing-card {
@@ -382,12 +499,46 @@ body {
   flex-direction: column;
 }
 
-.auth-error {
-  border-radius: 0.75rem;
-  background-color: #fef2f2;
-  padding: 0.75rem 1rem;
-  font-size: 0.875rem;
-  color: #b91c1c;
+.auth-password {
+  position: relative;
+}
+
+.auth-password__input {
+  padding-right: 2.75rem;
+}
+
+.auth-password__toggle {
+  position: absolute;
+  top: 50%;
+  right: 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: none;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.auth-password__toggle:hover {
+  color: var(--brand-red);
+  background-color: var(--accent-soft);
+}
+
+.auth-password__toggle:focus-visible {
+  outline: 2px solid rgba(232, 34, 31, 0.35);
+  outline-offset: 1px;
+}
+
+.icon--eye {
+  width: 1.125rem;
+  height: 1.125rem;
 }
 
 .auth-card__footer {
@@ -737,11 +888,11 @@ form.pricing-plan-card {
 .subscription-status-strip {
   display: grid;
   gap: 1rem;
-  margin: 1.5rem 0 1.25rem;
+  margin: 0;
   padding: 1rem 1.125rem;
-  border-radius: 0.75rem;
-  border: 1px solid rgba(10, 10, 10, 0.08);
-  background: rgba(232, 34, 31, 0.03);
+  border-radius: 0;
+  border: none;
+  background: transparent;
 }
 
 .subscription-status-strip__label {

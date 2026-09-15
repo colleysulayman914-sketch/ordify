@@ -21,24 +21,18 @@ export function SubscriptionBanner({
   const onTrial = subscription?.onTrial === true;
 
   return (
-    <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+    <div className="admin-alert admin-alert--warn">
       {onTrial && daysLeft !== null && daysLeft > 0 ? (
         <>
           Free trial: {daysLeft} day{daysLeft === 1 ? '' : 's'} remaining.{' '}
-          <Link
-            href={`/businesses/${businessId}/subscription`}
-            className="font-semibold underline"
-          >
+          <Link href={`/businesses/${businessId}/subscription`} className="font-semibold underline">
             Upgrade to Business
           </Link>
         </>
       ) : (
         <>
           Your trial has ended.{' '}
-          <Link
-            href={`/businesses/${businessId}/subscription`}
-            className="font-semibold underline"
-          >
+          <Link href={`/businesses/${businessId}/subscription`} className="font-semibold underline">
             Subscribe to Business (999 GMD/mo)
           </Link>
         </>

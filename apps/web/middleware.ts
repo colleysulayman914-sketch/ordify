@@ -6,7 +6,10 @@ export function middleware(request: NextRequest) {
   const token = request.cookies.get(AUTH_COOKIE)?.value;
   const { pathname } = request.nextUrl;
 
-  if (pathname.startsWith('/businesses') && token === undefined) {
+  if (
+    (pathname.startsWith('/businesses') || pathname.startsWith('/profile')) &&
+    token === undefined
+  ) {
     const login = new URL('/login', request.url);
     login.searchParams.set('next', pathname);
     return NextResponse.redirect(login);
@@ -23,5 +26,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/businesses/:path*', '/login', '/register'],
+  matcher: ['/businesses/:path*', '/profile', '/login', '/register'],
 };

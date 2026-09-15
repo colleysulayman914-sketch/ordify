@@ -1,4 +1,5 @@
 import { PricingPlans } from '@/components/marketing/PricingPlans';
+import { PageHeader } from '@/components/dashboard/PageHeader';
 import { startSubscriptionCheckout } from '@/lib/actions/subscription';
 import { apiFetch } from '@/lib/api';
 import type { SubscriptionSummary } from '@/lib/types';
@@ -37,45 +38,60 @@ export default async function SubscriptionPage({ params }: PageProps) {
       : 'Subscribe to unlock commerce features';
 
   return (
-    <div className="subscription-page">
-      <h1 className="page-title">Platform subscription</h1>
-      <p className="page-subtitle">
-        Choose a plan for your business. Start with a free 7-day trial, then
-        subscribe to Business via Wave.
-      </p>
-
-      <div className="subscription-status-strip">
-        <div>
-          <p className="subscription-status-strip__label">Current plan</p>
-          <p className="subscription-status-strip__value">{statusLabel}</p>
-        </div>
-        <div>
-          <p className="subscription-status-strip__label">
-            {subscription.onTrial ? 'Trial ends' : 'Billing'}
-          </p>
-          <p className="subscription-status-strip__value">{renewalLabel}</p>
-        </div>
-        {subscription.planTier === 'BUSINESS' &&
-          subscription.billingInterval !== null && (
-            <div>
-              <p className="subscription-status-strip__label">Interval</p>
-              <p className="subscription-status-strip__value">
-                {subscription.billingInterval === 'ANNUAL' ? 'Annual' : 'Monthly'}
-              </p>
-            </div>
-          )}
-      </div>
-
-      <PricingPlans
-        mode="dashboard"
-        subscription={subscription}
-        checkoutAction={checkout}
+    <div>
+      <PageHeader
+        title="Subscription"
+        crumbs={[
+          { label: 'Dashboard', href: `/businesses/${businessId}` },
+          { label: 'Subscription' },
+        ]}
       />
 
-      <p className="mt-6 text-xs text-[var(--text-muted)]">
-        Wave Checkout opens in a new window. Use mock mode locally with{' '}
-        <code>WAVE_API_KEY=test-mock-token</code>.
-      </p>
+      <div className="admin-main">
+        <div className="admin-panel">
+          <div className="admin-panel__head">
+            <h2 className="admin-panel__title">Current status</h2>
+          </div>
+          <div className="subscription-status-strip">
+            <div>
+              <p className="subscription-status-strip__label">Current plan</p>
+              <p className="subscription-status-strip__value">{statusLabel}</p>
+            </div>
+            <div>
+              <p className="subscription-status-strip__label">
+                {subscription.onTrial ? 'Trial ends' : 'Billing'}
+              </p>
+              <p className="subscription-status-strip__value">{renewalLabel}</p>
+            </div>
+            {subscription.planTier === 'BUSINESS' &&
+              subscription.billingInterval !== null && (
+                <div>
+                  <p className="subscription-status-strip__label">Interval</p>
+                  <p className="subscription-status-strip__value">
+                    {subscription.billingInterval === 'ANNUAL' ? 'Annual' : 'Monthly'}
+                  </p>
+                </div>
+              )}
+          </div>
+        </div>
+
+        <div className="admin-panel">
+          <div className="admin-panel__head">
+            <h2 className="admin-panel__title">Plans</h2>
+          </div>
+          <div className="admin-panel__body">
+            <PricingPlans
+              mode="dashboard"
+              subscription={subscription}
+              checkoutAction={checkout}
+            />
+            <p className="admin-muted" style={{ marginTop: '1.5rem', fontSize: '12px' }}>
+              Wave Checkout opens in a new window. Use mock mode locally with{' '}
+              <code>WAVE_API_KEY=test-mock-token</code>.
+            </p>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

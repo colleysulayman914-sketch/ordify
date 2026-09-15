@@ -16,6 +16,7 @@ import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
 import { ActiveSubscriptionGuard } from '../subscriptions/active-subscription.guard';
 import { CreateProductDto } from './dto/create-product.dto';
+import { ListProductsQueryDto } from './dto/list-products-query.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { ProductsService } from './products.service';
 
@@ -37,9 +38,9 @@ export class ProductsController {
   @Roles(BusinessRole.OWNER, BusinessRole.STAFF, BusinessRole.DRIVER)
   list(
     @Param('businessId', ParseUUIDPipe) businessId: string,
-    @Query('q') q?: string,
+    @Query() query: ListProductsQueryDto,
   ) {
-    return this.products.list(businessId, q);
+    return this.products.list(businessId, query);
   }
 
   @Get(':productId')

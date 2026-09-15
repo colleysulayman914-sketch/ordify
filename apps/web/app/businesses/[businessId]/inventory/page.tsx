@@ -1,7 +1,8 @@
 import { adjustInventory } from '@/lib/actions/inventory';
+import { PageHeader } from '@/components/dashboard/PageHeader';
 import { apiFetch } from '@/lib/api';
 import { requireActiveSubscription } from '@/lib/subscription-guard';
-import type { InventorySnapshot, Product } from '@/lib/types';
+import type { InventorySnapshot, Product, ProductListResponse } from '@/lib/types';
 
 type PageProps = {
   params: Promise<{ businessId: string }>;
@@ -29,44 +30,61 @@ export default async function InventoryPage({ params }: PageProps) {
   const { businessId } = await params;
   await requireActiveSubscription(businessId);
 
-  const products = await apiFetch<Product[]>(`/businesses/${businessId}/products`);
-  const rows = await loadInventory(businessId, products);
+  const productList = await apiFetch<ProductListResponse>(
+    `/businesses/${businessId}/products?page=1&pageSize=100`,
+  );
+  const rows = await loadInventory(businessId, productList.items);
 
   return (
     <div>
-      <h1 className="page-title">Inventory</h1>
-      <p className="page-subtitle">View and adjust stock per product.</p>
+      <PageHeader
+        title="Inventory"
+        crumbs={[
+          { label: 'Dashboard', href: `/businesses/${businessId}` },
+          { label: 'Inventory' },
+        ]}
+      />
 
-      <div className="mt-8 space-y-6">
-        {rows.length === 0 && (
-          <p className="card text-[var(--text-muted)]">Add products first to manage inventory.</p>
-        )}
-        {rows.map(({ product, inventory }) => (
-          <div key={product.id} className="card">
-            <h2 className="font-semibold text-[var(--text-dark)]">{product.name}</h2>
-            {inventory !== null ? (
-              <p className="mt-1 text-sm text-[var(--text-muted)]">
-                Available {inventory.available} · Reserved {inventory.reserved} · Sold {inventory.sold}
-              </p>
-            ) : (
-              <p className="mt-1 text-sm text-[var(--text-muted)]">No inventory record.</p>
-            )}
-            <form
-              action={adjustInventory.bind(null, businessId, product.id)}
-              className="inventory-form mt-4"
-            >
-              <div className="inventory-form__field inventory-form__field--narrow">
-                <label className="label" htmlFor={`delta-${product.id}`}>Adjust by (+/-)</label>
-                <input className="input" id={`delta-${product.id}`} name="delta" type="number" required />
+      <div className="admin-main">
+        <div className="admin-stack">
+          {rows.length === 0 && (
+            <div className="admin-panel">
+              <div className="admin-panel__body">
+                <p className="admin-list__empty">Add products first to manage inventory.</p>
               </div>
-              <div className="inventory-form__field inventory-form__field--grow">
-                <label className="label" htmlFor={`note-${product.id}`}>Note</label>
-                <input className="input" id={`note-${product.id}`} name="note" />
+            </div>
+          )}
+          {rows.map(({ product, inventory }) => (
+            <div key={product.id} className="admin-panel">
+              <div className="admin-panel__head">
+                <h2 className="admin-panel__title">{product.name}</h2>
               </div>
-              <button type="submit" className="btn-outline">Apply</button>
-            </form>
-          </div>
-        ))}
+              <div className="admin-panel__body">
+                {inventory !== null ? (
+                  <p className="admin-muted">
+                    Available {inventory.available} · Reserved {inventory.reserved} · Sold {inventory.sold}
+                  </p>
+                ) : (
+                  <p className="admin-muted">No inventory record.</p>
+                )}
+                <form
+                  action={adjustInventory.bind(null, businessId, product.id)}
+                  className="inventory-form mt-4"
+                >
+                  <div className="inventory-form__field inventory-form__field--narrow">
+                    <label className="label" htmlFor={`delta-${product.id}`}>Adjust by (+/-)</label>
+                    <input className="input" id={`delta-${product.id}`} name="delta" type="number" required />
+                  </div>
+                  <div className="inventory-form__field inventory-form__field--grow">
+                    <label className="label" htmlFor={`note-${product.id}`}>Note</label>
+                    <input className="input" id={`note-${product.id}`} name="note" />
+                  </div>
+                  <button type="submit" className="btn-outline">Apply</button>
+                </form>
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );

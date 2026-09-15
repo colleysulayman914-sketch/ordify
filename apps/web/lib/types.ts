@@ -27,7 +27,8 @@ export type Business = {
 export type UserMe = {
   id: string;
   email: string;
-  name: string;
+  name: string | null;
+  avatarUrl: string | null;
   platformRole: string;
   createdAt: string;
   memberships?: { businessId: string; role: string }[];
@@ -47,6 +48,18 @@ export type Product = {
   createdAt: string;
   updatedAt: string;
   inventory?: { available: number; reserved: number; sold: number };
+};
+
+export type ProductListResponse = {
+  items: Product[];
+  total: number;
+  page: number;
+  pageSize: number;
+  pageCount: number;
+  summary: {
+    activeCount: number;
+    stockTotal: number;
+  };
 };
 
 export type Category = {
