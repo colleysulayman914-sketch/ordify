@@ -117,6 +117,23 @@ export class SubscriptionsService {
     return this.summarize(subscription);
   }
 
+  /** Platform admins use the dashboard without a paid Modem checkout. */
+  platformAdminSummary(): SubscriptionSummary {
+    const now = new Date();
+    const periodEnd = new Date(now);
+    periodEnd.setUTCFullYear(periodEnd.getUTCFullYear() + 100);
+    return this.summarize({
+      status: SubscriptionStatus.ACTIVE,
+      planTier: SubscriptionPlanTier.BUSINESS,
+      billingInterval: null,
+      amountCents: 0,
+      currency: this.config.SUBSCRIPTION_CURRENCY,
+      trialEndsAt: null,
+      currentPeriodStart: now,
+      currentPeriodEnd: periodEnd,
+    });
+  }
+
   summarize(subscription: SubscriptionRecord): SubscriptionSummary {
     return this.toSummary(subscription);
   }

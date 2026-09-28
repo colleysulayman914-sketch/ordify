@@ -1,26 +1,28 @@
 'use client';
 
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { DashboardHeader } from '@/components/dashboard/DashboardHeader';
-import { Sidebar } from '@/components/dashboard/Sidebar';
-import { DashboardNavIcon } from '@/components/icons/DashboardNavIcon';
+import {
+  Sidebar,
+  SidebarMenu,
+  type SidebarBusiness,
+} from '@/components/dashboard/Sidebar';
 import { Logo } from '@/components/marketing/Logo';
-import { dashboardLinks } from '@/lib/dashboard-nav';
 
 export function AdminShell({
   businessId,
   user,
+  businesses,
   children,
 }: {
   businessId: string;
   user: { name: string | null; email: string; avatarUrl: string | null };
+  businesses: SidebarBusiness[] | null;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const base = `/businesses/${businessId}`;
 
   useEffect(() => {
     setMobileOpen(false);
@@ -28,7 +30,7 @@ export function AdminShell({
 
   return (
     <div className={`admin-shell${mobileOpen ? ' admin-shell--nav-open' : ''}`}>
-      <Sidebar businessId={businessId} />
+      <Sidebar businessId={businessId} businesses={businesses} />
 
       {mobileOpen && (
         <button
@@ -43,25 +45,7 @@ export function AdminShell({
         <div className="admin-sidebar__brand">
           <Logo size="sidebar" className="admin-sidebar__logo" />
         </div>
-        <nav className="admin-sidebar__nav" aria-label="Business navigation">
-          {dashboardLinks.map((link) => {
-            const href = link.href === '' ? base : `${base}${link.href}`;
-            const active =
-              link.href === ''
-                ? pathname === base
-                : pathname.startsWith(`${base}${link.href}`);
-            return (
-              <Link
-                key={link.href}
-                href={href}
-                className={`admin-nav__link${active ? ' admin-nav__link--active' : ''}`}
-              >
-                <DashboardNavIcon name={link.icon} />
-                <span>{link.label}</span>
-              </Link>
-            );
-          })}
-        </nav>
+        <SidebarMenu businessId={businessId} businesses={businesses} />
       </div>
 
       <div className="admin-body">

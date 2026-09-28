@@ -86,7 +86,10 @@ describe('PaymentsService charge safety', () => {
 
     const first = await service.chargePayment('pay-1', 'qmoney', '700000001');
     expect(modem.createDirectCharge).toHaveBeenCalledWith(
-      expect.objectContaining({ amountDalasis: 25, accountNumber: '700000001' }),
+      expect.objectContaining({
+        amountDalasis: 25,
+        accountNumber: '700000001',
+      }),
     );
     expect(first.chargeState).toBe(ChargeAttempt.CHARGED);
 
@@ -109,7 +112,11 @@ describe('PaymentsService charge safety', () => {
     prisma.payment.updateMany.mockResolvedValue({ count: 1 });
     modem.createDirectCharge.mockRejectedValue(new ModemChargeUnknownError());
 
-    const confirming = await service.chargePayment('pay-1', 'wave', '700000001');
+    const confirming = await service.chargePayment(
+      'pay-1',
+      'wave',
+      '700000001',
+    );
     expect(confirming.confirming).toBe(true);
     expect(prisma.payment.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({

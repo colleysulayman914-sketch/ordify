@@ -116,6 +116,16 @@ describe('SubscriptionsService', () => {
     expect(summary.checkoutRequired).toBe(false);
   });
 
+  it('gives platform admins an active Business plan without checkout', () => {
+    const summary = service.platformAdminSummary();
+    expect(summary.status).toBe(SubscriptionStatus.ACTIVE);
+    expect(summary.planTier).toBe(SubscriptionPlanTier.BUSINESS);
+    expect(summary.active).toBe(true);
+    expect(summary.onTrial).toBe(false);
+    expect(summary.checkoutRequired).toBe(false);
+    expect(summary.amountCents).toBe(0);
+  });
+
   it('throws 503 on subscription webhook amount mismatch', async () => {
     prisma.subscriptionPayment.findFirst
       .mockResolvedValueOnce(null)
