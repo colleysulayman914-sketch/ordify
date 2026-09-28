@@ -18,8 +18,11 @@ export default async function BusinessLayout({ children, params }: LayoutProps) 
     <AdminShell
       businessId={businessId}
       businessName={business.name}
-      userName={user.name ?? user.email}
-      avatarUrl={user.avatarUrl}
+      user={{
+        name: user.name,
+        email: user.email,
+        avatarUrl: user.avatarUrl,
+      }}
     >
       {children}
     </AdminShell>

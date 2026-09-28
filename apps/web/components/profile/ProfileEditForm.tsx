@@ -6,7 +6,13 @@ import { toast } from 'react-toastify';
 import { updateProfile } from '@/lib/actions/profile';
 import type { UserMe } from '@/lib/types';
 
-export function ProfileEditForm({ user }: { user: UserMe }) {
+export function ProfileEditForm({
+  user,
+  onClose,
+}: {
+  user: Pick<UserMe, 'name' | 'email' | 'avatarUrl'>;
+  onClose: () => void;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [preview, setPreview] = useState<string | null>(user.avatarUrl);
@@ -23,15 +29,12 @@ export function ProfileEditForm({ user }: { user: UserMe }) {
         setPreview(result.user.avatarUrl);
       }
       router.refresh();
+      onClose();
     });
   }
 
   return (
-    <form action={onSubmit} className="admin-panel">
-      <div className="admin-panel__head">
-        <h2 className="admin-panel__title">Profile details</h2>
-      </div>
-      <div className="admin-panel__body admin-form-grid">
+    <form action={onSubmit} className="admin-form-grid">
         <div>
           <label className="label" htmlFor="profile-name">
             Name
@@ -124,12 +127,19 @@ export function ProfileEditForm({ user }: { user: UserMe }) {
             autoComplete="new-password"
           />
         </div>
-        <div className="admin-form-grid__full">
+        <div className="admin-form-grid__full admin-modal__actions">
+          <button
+            type="button"
+            className="btn-outline"
+            onClick={onClose}
+            disabled={pending}
+          >
+            Cancel
+          </button>
           <button type="submit" className="products-toolbar__add" disabled={pending}>
             {pending ? 'Saving…' : 'Save changes'}
           </button>
         </div>
-      </div>
     </form>
   );
 }

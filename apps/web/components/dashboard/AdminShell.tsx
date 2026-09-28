@@ -12,14 +12,12 @@ import { dashboardLinks } from '@/lib/dashboard-nav';
 export function AdminShell({
   businessId,
   businessName,
-  userName,
-  avatarUrl,
+  user,
   children,
 }: {
   businessId: string;
   businessName: string;
-  userName: string;
-  avatarUrl?: string | null;
+  user: { name: string | null; email: string; avatarUrl: string | null };
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -79,8 +77,7 @@ export function AdminShell({
 
       <div className="admin-body">
         <DashboardHeader
-          userName={userName}
-          avatarUrl={avatarUrl}
+          user={user}
           onMenuClick={() => setMobileOpen((open) => !open)}
         />
         <main className="admin-content">{children}</main>
