@@ -5,7 +5,7 @@ import { InventoryService } from '../inventory/inventory.service';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import { WhatsAppClient } from '../whatsapp/whatsapp.client';
 import { PaymentsService } from './payments.service';
-import { WaveClient } from './wave.client';
+import { ModemClient } from './modem.client';
 import { PaymentSessionStatus } from '../../generated/prisma/client';
 
 describe('PaymentsService.expireDuePayments', () => {
@@ -30,9 +30,8 @@ describe('PaymentsService.expireDuePayments', () => {
     saleInTx: jest.fn(),
   };
 
-  const wave = {
-    getSession: jest.fn(),
-    expireSession: jest.fn(),
+  const modem = {
+    createDirectCharge: jest.fn(),
   };
 
   const whatsapp = {
@@ -52,14 +51,14 @@ describe('PaymentsService.expireDuePayments', () => {
         PaymentsService,
         { provide: PrismaService, useValue: prisma },
         { provide: InventoryService, useValue: inventory },
-        { provide: WaveClient, useValue: wave },
+        { provide: ModemClient, useValue: modem },
         { provide: WhatsAppClient, useValue: whatsapp },
         { provide: SubscriptionsService, useValue: subscriptions },
         {
           provide: APP_CONFIG,
           useValue: {
             PAYMENT_SESSION_TTL_MINUTES: 30,
-            WAVE_WEBHOOK_SECRET: 'secret',
+            MODEM_WEBHOOK_SECRET: 'secret',
             WHATSAPP_ACCESS_TOKEN: undefined,
           },
         },
@@ -86,14 +85,6 @@ describe('PaymentsService.expireDuePayments', () => {
         business: { whatsappPhoneNumberId: null },
       },
     });
-    wave.getSession.mockResolvedValue({
-      id: 'cos-1',
-      amount: '25.00',
-      currency: 'GMD',
-      checkout_status: 'open',
-      payment_status: 'pending',
-      wave_launch_url: 'https://pay.wave.com/c/cos-1',
-    });
     prisma.$transaction.mockImplementation(
       async (fn: (tx: unknown) => Promise<void>) => {
         const tx = {
@@ -113,9 +104,8 @@ describe('PaymentsService.expireDuePayments', () => {
 
     const count = await service.expireDuePayments();
     expect(count).toBe(1);
-    expect(wave.getSession).toHaveBeenCalledWith('cos-1');
+    expect(modem.createDirectCharge).not.toHaveBeenCalled();
     expect(inventory.releaseInTx).toHaveBeenCalled();
-    expect(wave.expireSession).toHaveBeenCalledWith('cos-1');
   });
 
   it('queries due payments ordered by expiresAt asc', async () => {

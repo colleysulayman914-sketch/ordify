@@ -1,5 +1,5 @@
 import { PageHeader } from '@/components/dashboard/PageHeader';
-import { startSubscriptionCheckout } from '@/lib/actions/subscription';
+import { SubscriptionCheckoutButton } from '@/components/subscription/SubscriptionCheckoutButton';
 import { apiFetch } from '@/lib/api';
 import { PRICING_PLANS, planPrice, type PricingPlan } from '@/lib/pricing';
 import type { BillingInterval, SubscriptionSummary } from '@/lib/types';
@@ -69,7 +69,6 @@ export default async function SubscriptionPage({ params }: PageProps) {
     `/businesses/${businessId}/subscription`,
   );
 
-  const checkout = startSubscriptionCheckout.bind(null, businessId);
   const paidBusiness = isPaidBusiness(subscription);
 
   const planLabel = subscription.onTrial
@@ -181,12 +180,7 @@ export default async function SubscriptionPage({ params }: PageProps) {
                       <td>{planStatusLabel(plan, subscription)}</td>
                       <td>
                         {showCheckout ? (
-                          <form action={checkout}>
-                            <input type="hidden" name="interval" value="MONTHLY" />
-                            <button type="submit" className="btn-primary">
-                              Subscribe
-                            </button>
-                          </form>
+                          <SubscriptionCheckoutButton businessId={businessId} />
                         ) : (
                           '—'
                         )}
@@ -198,8 +192,8 @@ export default async function SubscriptionPage({ params }: PageProps) {
             </table>
           </div>
           <p className="admin-muted subscription-note">
-            Wave Checkout opens in a new window. Use mock mode locally with{' '}
-            <code>WAVE_API_KEY=test-mock-token</code>.
+            Checkout stays on Ordify. Approve the mobile-money prompt on your
+            phone. The plan activates when Modem Pay confirms the payment.
           </p>
         </section>
       </div>

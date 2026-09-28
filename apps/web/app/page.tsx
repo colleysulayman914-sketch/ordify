@@ -22,9 +22,9 @@ const features: { title: string; description: string; icon: FeatureIconName }[] 
     icon: 'package',
   },
   {
-    title: 'Wave payments',
+    title: 'Modem Pay',
     description:
-      'Send secure checkout links and confirm payment automatically via webhook with inventory kept in sync.',
+      'Send an Ordify checkout link and confirm payment automatically via webhook with inventory kept in sync.',
     icon: 'payment',
   },
   {

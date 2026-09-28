@@ -34,6 +34,8 @@ export class SubscriptionsController {
     return this.subscriptions.createCheckout(
       businessId,
       dto.interval ?? BillingInterval.MONTHLY,
+      dto.network,
+      dto.accountNumber,
     );
   }
 }

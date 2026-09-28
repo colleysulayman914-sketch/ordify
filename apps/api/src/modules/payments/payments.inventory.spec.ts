@@ -1,4 +1,3 @@
-import { ServiceUnavailableException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { ConflictError } from '../../common/errors';
 import { APP_CONFIG } from '../../common/config';
@@ -7,7 +6,7 @@ import { InventoryService } from '../inventory/inventory.service';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import { WhatsAppClient } from '../whatsapp/whatsapp.client';
 import { PaymentsService } from './payments.service';
-import { WaveClient } from './wave.client';
+import { ModemClient } from './modem.client';
 import {
   OrderStatus,
   PaymentSessionStatus,
@@ -31,8 +30,8 @@ describe('PaymentsService inventory guards', () => {
     saleInTx: jest.fn(),
   };
 
-  const wave = {
-    createSession: jest.fn(),
+  const modem = {
+    createDirectCharge: jest.fn(),
   };
 
   const whatsapp = { sendText: jest.fn() };
@@ -48,14 +47,15 @@ describe('PaymentsService inventory guards', () => {
         PaymentsService,
         { provide: PrismaService, useValue: prisma },
         { provide: InventoryService, useValue: inventory },
-        { provide: WaveClient, useValue: wave },
+        { provide: ModemClient, useValue: modem },
         { provide: WhatsAppClient, useValue: whatsapp },
         { provide: SubscriptionsService, useValue: subscriptions },
         {
           provide: APP_CONFIG,
           useValue: {
             PAYMENT_SESSION_TTL_MINUTES: 30,
-            WAVE_WEBHOOK_SECRET: 'secret',
+            MODEM_WEBHOOK_SECRET: 'secret',
+            WEB_APP_URL: 'http://localhost:3001',
             WHATSAPP_ACCESS_TOKEN: undefined,
           },
         },
@@ -88,10 +88,10 @@ describe('PaymentsService inventory guards', () => {
       }),
     ).rejects.toBeInstanceOf(ConflictError);
 
-    expect(wave.createSession).not.toHaveBeenCalled();
+    expect(modem.createDirectCharge).not.toHaveBeenCalled();
   });
 
-  it('markPaidFromWebhook returns 503 when reserved stock is gone', async () => {
+  it('stores a paid order that needs attention when reserved stock is gone', async () => {
     prisma.payment.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({
       id: 'pay-1',
       businessId: 'biz-1',
@@ -101,6 +101,7 @@ describe('PaymentsService inventory guards', () => {
       status: PaymentSessionStatus.PENDING,
       webhookEventId: null,
       order: {
+        status: OrderStatus.AWAITING_PAYMENT,
         items: [{ productId: 'prod-1', quantity: 1 }],
         customer: { phone: '2205550000' },
         business: { whatsappPhoneNumberId: null },
@@ -114,22 +115,33 @@ describe('PaymentsService inventory guards', () => {
         },
       ),
     );
+    const orderUpdate = jest.fn();
+    prisma.$transaction.mockImplementation(
+      async (fn: (tx: unknown) => Promise<void>) => {
+        await fn({
+          payment: {
+            updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          },
+          order: { update: orderUpdate },
+        });
+      },
+    );
 
-    await expect(
-      service.handleWebhookPayload({
+    await service.handleWebhookPayload({
+      event: 'charge.succeeded',
+      payload: {
         id: 'evt-1',
-        type: 'checkout.session.completed',
-        data: {
-          id: 'cos-1',
-          amount: '25.00',
-          currency: 'GMD',
-          checkout_status: 'complete',
-          payment_status: 'succeeded',
-          client_reference: 'ord-1',
-        },
-      }),
-    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+        amount: 25,
+        currency: 'GMD',
+        payment_intent_id: 'cos-1',
+        metadata: { client_reference: 'ord-1' },
+      },
+    });
 
-    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(orderUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status: OrderStatus.DISPUTED }),
+      }),
+    );
   });
 });

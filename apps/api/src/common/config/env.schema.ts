@@ -57,12 +57,11 @@ export const envSchema = z.object({
   OPENAI_API_KEY: optionalText,
   OPENAI_MODEL: z.string().min(1).default('gpt-4o-mini'),
 
-  // Wave Checkout — mock when WAVE_API_KEY=test-mock-token
-  WAVE_API_KEY: optionalText,
-  WAVE_WEBHOOK_SECRET: optionalText,
-  WAVE_API_BASE_URL: z.string().min(1).default('https://api.wave.com'),
-  WAVE_SUCCESS_URL: optionalText,
-  WAVE_ERROR_URL: optionalText,
+  // Modem Pay — mock when MODEM_SECRET_KEY=test-mock-token. Amounts are dalasis.
+  MODEM_SECRET_KEY: optionalText,
+  MODEM_WEBHOOK_SECRET: optionalText,
+  MODEM_API_BASE_URL: z.string().min(1).default('https://api.modempay.com'),
+  WEB_APP_URL: z.string().min(1).default('http://localhost:3001'),
   PAYMENT_SESSION_TTL_MINUTES: z.coerce.number().int().positive().default(30),
 
   SUBSCRIPTION_PRICE_CENTS: z.coerce.number().int().positive().default(99900),

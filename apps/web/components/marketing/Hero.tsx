@@ -13,7 +13,7 @@ export function Hero() {
             <span className="dot dot--title" />
           </h1>
           <p className="hero-subtitle">
-            From product catalog to Wave checkout, give your customers a full shopping experience in chat while you manage everything from one elegant dashboard.
+            From product catalog to checkout, give your customers a full shopping experience in chat while you manage everything from one elegant dashboard.
           </p>
           <div className="hero-actions">
             <Button href="/register">Start your shop</Button>

@@ -125,10 +125,10 @@ Platform / System
 - WhatsApp Business Platform (Cloud API) integration.
 - AI agent with a constrained tool-calling architecture (no direct DB access).
 - Backend validation layer for every AI-generated request.
-- Platform SaaS billing: businesses pay a monthly subscription (Wave Checkout,
+- Platform SaaS billing: businesses pay a monthly subscription (Modem Pay,
   default 999 GMD/month) before accessing commerce features (dashboard APIs
   and WhatsApp AI). No free trial.
-- Payment provider integration (e.g., Wave Checkout) with webhook-based
+- Payment provider integration (Modem Pay) with webhook-based
   verification.
 - Transactional inventory updates (reservation on checkout, release on
   payment expiry/failure).
@@ -405,8 +405,8 @@ Phase 9 - Evaluation & Documentation
 --------------------------------------------------------------------------------
 12. RISKS & OPEN QUESTIONS
 --------------------------------------------------------------------------------
-- Final choice of payment provider (initial target: Wave Checkout) and
-  dependency on its webhook reliability.
+- Final choice of payment provider is Modem Pay, with webhook confirmation
+  before an order or subscription is marked paid.
 - LLM provider selection and cost/latency trade-offs for structured output
   generation.
 - Extent of GPS tracking accuracy achievable within MVP timeframe.

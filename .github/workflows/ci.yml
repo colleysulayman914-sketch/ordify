@@ -86,9 +86,10 @@ jobs:
       WHATSAPP_API_VERSION: v21.0
       AI_PROVIDER: mock
       AI_MAX_TOOL_ROUNDS: 5
-      WAVE_API_KEY: test-mock-token
-      WAVE_WEBHOOK_SECRET: ci-wave-webhook-secret-for-tests!!
-      WAVE_API_BASE_URL: https://api.wave.com
+      MODEM_SECRET_KEY: test-mock-token
+      MODEM_WEBHOOK_SECRET: ci-modem-webhook-secret-for-tests!!
+      MODEM_API_BASE_URL: https://api.modempay.com
+      WEB_APP_URL: http://localhost:3001
       PAYMENT_SESSION_TTL_MINUTES: 30
       SUBSCRIPTION_PRICE_CENTS: 99900
       SUBSCRIPTION_ANNUAL_PRICE_CENTS: 1198800

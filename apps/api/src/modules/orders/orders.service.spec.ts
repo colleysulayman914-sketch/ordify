@@ -84,7 +84,7 @@ describe('OrdersService', () => {
     payments.ensurePaymentForOrder.mockResolvedValue({
       id: 'pay-1',
       sessionId: 'cos-1',
-      launchUrl: 'https://pay.wave.com/c/cos-1',
+      launchUrl: 'http://localhost:3001/pay/pay-1',
       status: 'PENDING',
       expiresAt: new Date(Date.now() + 60_000),
       amountCents: 1000,

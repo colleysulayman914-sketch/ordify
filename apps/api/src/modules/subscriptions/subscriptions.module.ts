@@ -5,7 +5,7 @@ import {
   registerQueue,
   SUBSCRIPTIONS_QUEUE,
 } from '../../common/queue';
-import { WaveClient } from '../payments/wave.client';
+import { ModemClient } from '../payments/modem.client';
 import { ActiveSubscriptionGuard } from './active-subscription.guard';
 import { SubscriptionsController } from './subscriptions.controller';
 import { SubscriptionsProcessor } from './subscriptions.processor';
@@ -18,7 +18,7 @@ import { SubscriptionsService } from './subscriptions.service';
     SubscriptionsService,
     SubscriptionsProcessor,
     ActiveSubscriptionGuard,
-    WaveClient,
+    ModemClient,
   ],
   exports: [SubscriptionsService, ActiveSubscriptionGuard],
 })

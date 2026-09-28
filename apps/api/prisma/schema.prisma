@@ -59,8 +59,19 @@ enum PaymentStatus {
 
 enum PaymentProvider {
   WAVE
+  MODEM
 
   @@map("payment_provider")
+}
+
+/** One direct-charge attempt. UNKNOWN means the Modem call may have been sent. */
+enum ChargeAttempt {
+  IDLE
+  SUBMITTING
+  UNKNOWN
+  CHARGED
+
+  @@map("charge_attempt")
 }
 
 /** Provider-session lifecycle (separate from Order.paymentStatus). */
@@ -377,7 +388,8 @@ model Payment {
   id              String               @id @db.Uuid
   businessId      String               @map("business_id") @db.Uuid
   orderId         String               @unique @map("order_id") @db.Uuid
-  provider        PaymentProvider      @default(WAVE)
+  provider        PaymentProvider      @default(MODEM)
+  chargeState     ChargeAttempt        @default(IDLE) @map("charge_state")
   sessionId       String?              @unique @map("session_id") @db.VarChar(128)
   clientReference String               @unique @map("client_reference") @db.VarChar(255)
   launchUrl       String?              @map("launch_url") @db.VarChar(2048)
@@ -425,6 +437,7 @@ model SubscriptionPayment {
   launchUrl       String?              @map("launch_url") @db.VarChar(2048)
   amountCents     Int                  @map("amount_cents")
   currency        String               @db.VarChar(3)
+  chargeState     ChargeAttempt        @default(IDLE) @map("charge_state")
   billingInterval BillingInterval?     @map("billing_interval")
   status          PaymentSessionStatus @default(PENDING)
   webhookEventId  String?              @unique @map("webhook_event_id") @db.VarChar(128)

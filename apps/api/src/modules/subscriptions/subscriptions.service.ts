@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import {
   BillingInterval,
+  ChargeAttempt,
   PaymentSessionStatus,
   Prisma,
   SubscriptionPlanTier,
@@ -16,12 +17,17 @@ import {
 import { APP_CONFIG, type AppConfig } from '../../common/config';
 import { newId } from '../../common/ids';
 import { PrismaService } from '../../common/prisma';
-import { WaveClient } from '../payments/wave.client';
 import {
-  formatWaveAmount,
-  parseWaveAmountToCents,
-} from '../payments/wave.signature';
-import type { WaveWebhookPayload } from '../payments/wave.types';
+  ModemChargeRejectedError,
+  ModemChargeUnknownError,
+  ModemClient,
+} from '../payments/modem.client';
+import {
+  centsToDalasis,
+  modemAmountMatches,
+} from '../payments/modem.signature';
+import type { ModemNetwork, ModemWebhookEvent } from '../payments/modem.types';
+import { clientReferenceFromMetadata } from '../payments/modem.types';
 import {
   SUBSCRIPTION_CLIENT_REF_PREFIX,
   type SubscriptionCheckoutSummary,
@@ -39,13 +45,28 @@ type SubscriptionRecord = {
   currentPeriodEnd: Date | null;
 };
 
+type SubscriptionPaymentRow = {
+  id: string;
+  sessionId: string | null;
+  launchUrl: string | null;
+  status: PaymentSessionStatus;
+  chargeState: ChargeAttempt;
+  expiresAt: Date;
+  amountCents: number;
+  currency: string;
+  billingInterval: BillingInterval | null;
+  clientReference: string;
+  webhookEventId: string | null;
+  subscriptionId: string;
+};
+
 @Injectable()
 export class SubscriptionsService {
   private readonly logger = new Logger(SubscriptionsService.name);
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly wave: WaveClient,
+    private readonly modem: ModemClient,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -102,7 +123,9 @@ export class SubscriptionsService {
 
   async createCheckout(
     businessId: string,
-    interval: BillingInterval = BillingInterval.MONTHLY,
+    interval: BillingInterval,
+    network: ModemNetwork,
+    accountNumber: string,
   ): Promise<SubscriptionCheckoutSummary> {
     const subscription = await this.prisma.businessSubscription.findUnique({
       where: { businessId },
@@ -115,113 +138,114 @@ export class SubscriptionsService {
       throw new BadRequestException('Subscription is already active.');
     }
 
-    const pending = await this.prisma.subscriptionPayment.findFirst({
+    const open = await this.prisma.subscriptionPayment.findFirst({
       where: {
         subscriptionId: subscription.id,
-        status: PaymentSessionStatus.PENDING,
         billingInterval: interval,
         expiresAt: { gt: new Date() },
+        status: {
+          in: [PaymentSessionStatus.PENDING, PaymentSessionStatus.FAILED],
+        },
       },
       orderBy: { createdAt: 'desc' },
     });
-    if (pending !== null) {
-      return this.toCheckoutSummary(pending);
+
+    if (
+      open !== null &&
+      open.status === PaymentSessionStatus.PENDING &&
+      open.chargeState !== ChargeAttempt.IDLE
+    ) {
+      return this.toCheckoutSummary(open);
     }
 
     const amountCents = this.checkoutAmountCents(interval);
     const currency = this.config.SUBSCRIPTION_CURRENCY;
-    const amount = formatWaveAmount(amountCents, currency);
-    const paymentId = newId();
-    const clientReference = `${SUBSCRIPTION_CLIENT_REF_PREFIX}${paymentId}`;
+    let payment: SubscriptionPaymentRow;
 
-    const session = await this.wave.createSession({
-      amount,
-      currency,
-      clientReference,
-      ...(this.config.WAVE_SUCCESS_URL !== undefined
-        ? { successUrl: this.config.WAVE_SUCCESS_URL }
-        : {}),
-      ...(this.config.WAVE_ERROR_URL !== undefined
-        ? { errorUrl: this.config.WAVE_ERROR_URL }
-        : {}),
-    });
-
-    const ttlMinutes = this.config.SUBSCRIPTION_CHECKOUT_TTL_MINUTES;
-    const defaultExpires = new Date(Date.now() + ttlMinutes * 60_000);
-    const sessionExpires =
-      session.when_expires !== undefined &&
-      session.when_expires !== null &&
-      session.when_expires.length > 0
-        ? new Date(session.when_expires)
-        : defaultExpires;
-
-    let payment;
-    try {
-      payment = await this.prisma.subscriptionPayment.create({
-        data: {
-          id: paymentId,
-          businessId,
-          subscriptionId: subscription.id,
-          sessionId: session.id,
-          clientReference,
-          launchUrl: session.wave_launch_url,
-          amountCents,
-          currency,
-          billingInterval: interval,
-          status: PaymentSessionStatus.PENDING,
-          expiresAt: sessionExpires,
-        },
-      });
-    } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
-        const raced = await this.prisma.subscriptionPayment.findFirst({
-          where: {
+    if (open !== null) {
+      payment = open;
+    } else {
+      const paymentId = newId();
+      const clientReference = `${SUBSCRIPTION_CLIENT_REF_PREFIX}${paymentId}`;
+      const ttlMinutes = this.config.SUBSCRIPTION_CHECKOUT_TTL_MINUTES;
+      const expiresAt = new Date(Date.now() + ttlMinutes * 60_000);
+      try {
+        payment = await this.prisma.subscriptionPayment.create({
+          data: {
+            id: paymentId,
+            businessId,
             subscriptionId: subscription.id,
-            status: PaymentSessionStatus.PENDING,
+            sessionId: null,
+            clientReference,
+            launchUrl: null,
+            amountCents,
+            currency,
+            chargeState: ChargeAttempt.IDLE,
             billingInterval: interval,
-            expiresAt: { gt: new Date() },
+            status: PaymentSessionStatus.PENDING,
+            expiresAt,
           },
-          orderBy: { createdAt: 'desc' },
         });
-        if (raced !== null) {
-          return this.toCheckoutSummary(raced);
+      } catch (error) {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2002'
+        ) {
+          const raced = await this.prisma.subscriptionPayment.findFirst({
+            where: {
+              subscriptionId: subscription.id,
+              status: PaymentSessionStatus.PENDING,
+              billingInterval: interval,
+              expiresAt: { gt: new Date() },
+            },
+            orderBy: { createdAt: 'desc' },
+          });
+          if (raced !== null) {
+            return this.submitCharge(raced, network, accountNumber);
+          }
         }
+        throw error;
       }
-      throw error;
     }
 
-    return this.toCheckoutSummary(payment);
+    return this.submitCharge(payment, network, accountNumber);
   }
 
-  async handleWebhookPayload(payload: WaveWebhookPayload): Promise<void> {
-    const clientReference =
-      typeof payload.data.client_reference === 'string'
-        ? payload.data.client_reference
-        : undefined;
+  async handleWebhookPayload(event: ModemWebhookEvent): Promise<void> {
+    const clientReference = clientReferenceFromMetadata(
+      event.payload?.metadata,
+    );
+    const eventName = event.event;
+    const chargeId = event.payload?.id;
 
-    if (!this.isSubscriptionClientReference(clientReference)) {
+    if (chargeId !== undefined && chargeId.length > 0) {
+      const already = await this.prisma.subscriptionPayment.findFirst({
+        where: { webhookEventId: chargeId },
+      });
+      if (already !== null) {
+        return;
+      }
+    }
+
+    if (
+      clientReference !== undefined &&
+      !this.isSubscriptionClientReference(clientReference) &&
+      event.payload?.payment_intent_id === undefined
+    ) {
       return;
     }
 
-    const already = await this.prisma.subscriptionPayment.findFirst({
-      where: { webhookEventId: payload.id },
-    });
-    if (already !== null) {
-      return;
-    }
-
-    switch (payload.type) {
-      case 'checkout.session.completed':
-        await this.markPaidFromWebhook(payload);
+    switch (eventName) {
+      case 'charge.succeeded':
+        await this.markPaidFromWebhook(event);
         break;
-      case 'checkout.session.payment_failed':
-        await this.markFailedFromWebhook(payload);
+      case 'charge.failed':
+      case 'charge.cancelled':
+      case 'payment_intent.cancelled':
+        await this.markFailedFromWebhook(event);
         break;
       default:
-        this.logger.debug({ type: payload.type }, 'Ignoring Wave webhook type');
+        this.logger.debug({ event: eventName }, 'Ignoring Modem webhook event');
     }
   }
 
@@ -259,15 +283,122 @@ export class SubscriptionsService {
     return count;
   }
 
-  private async markPaidFromWebhook(
-    payload: WaveWebhookPayload,
-  ): Promise<void> {
-    const sessionId = payload.data.id;
-    const clientReference = payload.data.client_reference as string;
+  private async submitCharge(
+    payment: SubscriptionPaymentRow,
+    network: ModemNetwork,
+    accountNumber: string,
+  ): Promise<SubscriptionCheckoutSummary> {
+    const claimed = await this.prisma.subscriptionPayment.updateMany({
+      where: {
+        id: payment.id,
+        chargeState: ChargeAttempt.IDLE,
+        status: {
+          in: [PaymentSessionStatus.PENDING, PaymentSessionStatus.FAILED],
+        },
+        expiresAt: { gt: new Date() },
+      },
+      data: {
+        chargeState: ChargeAttempt.SUBMITTING,
+        status: PaymentSessionStatus.PENDING,
+        sessionId: null,
+      },
+    });
+    if (claimed.count === 0) {
+      const current = await this.prisma.subscriptionPayment.findUnique({
+        where: { id: payment.id },
+      });
+      if (current === null) {
+        throw new NotFoundException('Subscription checkout not found.');
+      }
+      return this.toCheckoutSummary(current);
+    }
+
+    try {
+      const intent = await this.modem.createDirectCharge({
+        amountDalasis: centsToDalasis(payment.amountCents),
+        currency: payment.currency,
+        network,
+        accountNumber,
+        clientReference: payment.clientReference,
+      });
+      const updated = await this.prisma.subscriptionPayment.update({
+        where: { id: payment.id },
+        data: {
+          sessionId: intent.paymentIntentId,
+          chargeState: ChargeAttempt.CHARGED,
+          launchUrl: null,
+          ...(intent.expiresAt !== null
+            ? { expiresAt: new Date(intent.expiresAt) }
+            : {}),
+        },
+      });
+      return this.toCheckoutSummary(updated);
+    } catch (error) {
+      if (error instanceof ModemChargeRejectedError) {
+        await this.prisma.subscriptionPayment.updateMany({
+          where: {
+            id: payment.id,
+            chargeState: ChargeAttempt.SUBMITTING,
+          },
+          data: {
+            chargeState: ChargeAttempt.IDLE,
+            status: PaymentSessionStatus.PENDING,
+          },
+        });
+        throw new BadRequestException(
+          'Mobile money rejected that number. Check the network and the 7-digit account number.',
+        );
+      }
+
+      await this.prisma.subscriptionPayment.updateMany({
+        where: {
+          id: payment.id,
+          chargeState: ChargeAttempt.SUBMITTING,
+        },
+        data: { chargeState: ChargeAttempt.UNKNOWN },
+      });
+      const current = await this.prisma.subscriptionPayment.findUnique({
+        where: { id: payment.id },
+      });
+      if (!(error instanceof ModemChargeUnknownError)) {
+        this.logger.error(
+          {
+            paymentId: payment.id,
+            err: error instanceof Error ? error.message : String(error),
+          },
+          'Modem subscription charge ended in an unknown state',
+        );
+      }
+      if (current === null) {
+        throw new ServiceUnavailableException(
+          'Payment is being confirmed. Do not pay again.',
+        );
+      }
+      return this.toCheckoutSummary(current);
+    }
+  }
+
+  private async markPaidFromWebhook(event: ModemWebhookEvent): Promise<void> {
+    const payload = event.payload;
+    const chargeId = payload?.id ?? '';
+    const clientReference = clientReferenceFromMetadata(payload?.metadata);
+    const sessionId =
+      typeof payload?.payment_intent_id === 'string'
+        ? payload.payment_intent_id
+        : undefined;
+
+    if (sessionId === undefined && clientReference === undefined) {
+      throw new ServiceUnavailableException(
+        'Charge event missing a payment reference.',
+      );
+    }
 
     const payment = await this.prisma.subscriptionPayment.findFirst({
       where: {
-        OR: [{ sessionId }, { clientReference }],
+        OR: [
+          ...(sessionId !== undefined ? [{ sessionId }] : []),
+          ...(clientReference !== undefined ? [{ clientReference }] : []),
+        ],
       },
       include: { subscription: true },
     });
@@ -275,7 +406,7 @@ export class SubscriptionsService {
     if (payment === null) {
       this.logger.warn(
         { sessionId, clientReference },
-        'Subscription payment not found for Wave webhook',
+        'Subscription payment not found for Modem webhook',
       );
       throw new ServiceUnavailableException(
         'Subscription payment record not found; retry later.',
@@ -283,20 +414,23 @@ export class SubscriptionsService {
     }
 
     if (payment.status === PaymentSessionStatus.PAID) {
-      if (payment.webhookEventId === null) {
+      if (payment.webhookEventId === null && chargeId.length > 0) {
         await this.prisma.subscriptionPayment.update({
           where: { id: payment.id },
-          data: { webhookEventId: payload.id },
+          data: { webhookEventId: chargeId },
         });
       }
       return;
     }
 
-    if (payment.status !== PaymentSessionStatus.PENDING) {
+    if (
+      payment.status !== PaymentSessionStatus.PENDING &&
+      payment.status !== PaymentSessionStatus.FAILED
+    ) {
       return;
     }
 
-    this.assertWebhookPaymentPayload(payload, payment);
+    this.assertWebhookAmount(payload, payment);
 
     const interval = payment.billingInterval ?? BillingInterval.MONTHLY;
     const periodDays =
@@ -311,11 +445,13 @@ export class SubscriptionsService {
       const claimed = await tx.subscriptionPayment.updateMany({
         where: {
           id: payment.id,
-          status: PaymentSessionStatus.PENDING,
+          status: {
+            in: [PaymentSessionStatus.PENDING, PaymentSessionStatus.FAILED],
+          },
         },
         data: {
           status: PaymentSessionStatus.PAID,
-          webhookEventId: payload.id,
+          ...(chargeId.length > 0 ? { webhookEventId: chargeId } : {}),
         },
       });
       if (claimed.count === 0) {
@@ -337,26 +473,49 @@ export class SubscriptionsService {
     });
   }
 
-  private async markFailedFromWebhook(
-    payload: WaveWebhookPayload,
-  ): Promise<void> {
-    const sessionId = payload.data.id;
+  private async markFailedFromWebhook(event: ModemWebhookEvent): Promise<void> {
+    const payload = event.payload;
+    const chargeId = payload?.id;
+    const clientReference = clientReferenceFromMetadata(payload?.metadata);
+    const sessionId =
+      typeof payload?.payment_intent_id === 'string'
+        ? payload.payment_intent_id
+        : undefined;
+
+    if (sessionId === undefined && clientReference === undefined) {
+      return;
+    }
+
     const payment = await this.prisma.subscriptionPayment.findFirst({
-      where: { sessionId },
+      where: {
+        OR: [
+          ...(sessionId !== undefined ? [{ sessionId }] : []),
+          ...(clientReference !== undefined ? [{ clientReference }] : []),
+        ],
+      },
     });
     if (payment === null || payment.status !== PaymentSessionStatus.PENDING) {
       return;
     }
 
     this.logger.warn(
-      { paymentId: payment.id, eventId: payload.id },
-      'Wave subscription payment_failed',
+      { paymentId: payment.id, eventId: chargeId },
+      'Modem subscription charge failed',
     );
 
     try {
-      await this.prisma.subscriptionPayment.update({
-        where: { id: payment.id },
-        data: { webhookEventId: payload.id },
+      await this.prisma.subscriptionPayment.updateMany({
+        where: {
+          id: payment.id,
+          status: PaymentSessionStatus.PENDING,
+        },
+        data: {
+          status: PaymentSessionStatus.FAILED,
+          chargeState: ChargeAttempt.IDLE,
+          ...(chargeId !== undefined && chargeId.length > 0
+            ? { webhookEventId: chargeId }
+            : {}),
+        },
       });
     } catch (error) {
       if (
@@ -369,15 +528,14 @@ export class SubscriptionsService {
     }
   }
 
-  private assertWebhookPaymentPayload(
-    payload: WaveWebhookPayload,
+  private assertWebhookAmount(
+    payload: ModemWebhookEvent['payload'],
     payment: { amountCents: number; currency: string },
   ): void {
-    const amount = payload.data.amount;
-    const currency = payload.data.currency;
+    const amount = payload?.amount;
+    const currency = payload?.currency;
     if (
       amount === undefined ||
-      amount.length === 0 ||
       currency === undefined ||
       currency.length === 0
     ) {
@@ -385,28 +543,24 @@ export class SubscriptionsService {
         'Webhook missing amount or currency.',
       );
     }
-    if (payload.data.checkout_status !== 'complete') {
-      throw new ServiceUnavailableException(
-        'Webhook checkout_status is not complete.',
-      );
-    }
-    if (payload.data.payment_status !== 'succeeded') {
-      throw new ServiceUnavailableException(
-        'Webhook payment_status is not succeeded.',
-      );
-    }
-    const cents = parseWaveAmountToCents(amount, currency);
-    if (cents !== payment.amountCents || currency !== payment.currency) {
+    if (
+      !modemAmountMatches(
+        payment.amountCents,
+        amount,
+        currency,
+        payment.currency,
+      )
+    ) {
       this.logger.error(
         {
-          expectedCents: payment.amountCents,
-          gotCents: cents,
+          expectedDalasis: centsToDalasis(payment.amountCents),
+          gotAmount: amount,
           expectedCurrency: payment.currency,
           gotCurrency: currency,
         },
-        'Wave subscription amount/currency mismatch',
+        'Modem subscription amount/currency mismatch',
       );
-      throw new ServiceUnavailableException('Wave amount/currency mismatch.');
+      throw new ServiceUnavailableException('Modem amount/currency mismatch.');
     }
   }
 
@@ -462,25 +616,25 @@ export class SubscriptionsService {
     sessionId: string | null;
     launchUrl: string | null;
     status: PaymentSessionStatus;
+    chargeState: ChargeAttempt;
     expiresAt: Date;
     amountCents: number;
     currency: string;
     billingInterval: BillingInterval | null;
   }): SubscriptionCheckoutSummary {
-    const now = new Date();
-    const isLive =
-      payment.status === PaymentSessionStatus.PENDING &&
-      payment.expiresAt > now;
-
     return {
       id: payment.id,
       sessionId: payment.sessionId,
-      launchUrl: isLive ? payment.launchUrl : null,
+      launchUrl: null,
       status: payment.status,
+      chargeState: payment.chargeState,
       expiresAt: payment.expiresAt,
       amountCents: payment.amountCents,
       currency: payment.currency,
       billingInterval: payment.billingInterval ?? BillingInterval.MONTHLY,
+      confirming:
+        payment.chargeState === ChargeAttempt.UNKNOWN ||
+        payment.chargeState === ChargeAttempt.SUBMITTING,
     };
   }
 }

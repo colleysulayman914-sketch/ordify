@@ -14,7 +14,7 @@ import { newId } from '../../common/ids';
 import { PrismaService } from '../../common/prisma';
 import { InventoryService } from '../inventory/inventory.service';
 import { PaymentsService } from '../payments/payments.service';
-import type { PaymentLinkSummary } from '../payments/wave.types';
+import type { PaymentLinkSummary } from '../payments/modem.types';
 import type { CheckoutDto } from './dto/checkout.dto';
 
 type OrderItemRow = {

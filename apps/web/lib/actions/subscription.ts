@@ -1,24 +1,45 @@
 'use server';
 
-import { redirect } from 'next/navigation';
-import { apiFetch } from '../api';
-import type { BillingInterval } from '../types';
+import { ApiError, apiFetch } from '../api';
+import type { BillingInterval, SubscriptionSummary } from '../types';
+
+export type SubscriptionCheckoutResult = {
+  id: string;
+  status: string;
+  chargeState: string;
+  amountCents: number;
+  currency: string;
+  expiresAt: string;
+  confirming: boolean;
+};
 
 export async function startSubscriptionCheckout(
   businessId: string,
-  formData: FormData,
-) {
-  const raw = formData.get('interval');
-  const interval: BillingInterval =
-    raw === 'ANNUAL' ? 'ANNUAL' : 'MONTHLY';
+  input: { interval: BillingInterval; network: string; accountNumber: string },
+): Promise<
+  { ok: true; checkout: SubscriptionCheckoutResult } | { ok: false; message: string }
+> {
+  try {
+    const checkout = await apiFetch<SubscriptionCheckoutResult>(
+      `/businesses/${businessId}/subscription/checkout`,
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+      },
+    );
+    return { ok: true, checkout };
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return { ok: false, message: error.message };
+    }
+    throw error;
+  }
+}
 
-  const checkout = await apiFetch<{ launchUrl: string | null }>(
-    `/businesses/${businessId}/subscription/checkout`,
-    {
-      method: 'POST',
-      body: JSON.stringify({ interval }),
-    },
+export async function getSubscriptionStatus(
+  businessId: string,
+): Promise<SubscriptionSummary> {
+  return apiFetch<SubscriptionSummary>(
+    `/businesses/${businessId}/subscription`,
   );
-  if (checkout.launchUrl) redirect(checkout.launchUrl);
-  throw new Error('Checkout session did not return a payment link.');
 }

@@ -7,7 +7,7 @@ import { configureHttpEdge } from './../src/common/http';
 import { activateSubscriptionForBusiness } from './helpers/activate-subscription';
 
 const WEBHOOK_SECRET =
-  process.env.WAVE_WEBHOOK_SECRET ?? 'ci-wave-webhook-secret-for-tests!!';
+  process.env.MODEM_WEBHOOK_SECRET ?? 'ci-modem-webhook-secret-for-tests!!';
 
 describe('Platform subscriptions (e2e)', () => {
   let app: INestApplication;
@@ -15,8 +15,11 @@ describe('Platform subscriptions (e2e)', () => {
   let businessId: string;
 
   beforeAll(async () => {
-    process.env.WAVE_API_KEY = process.env.WAVE_API_KEY ?? 'test-mock-token';
-    process.env.WAVE_WEBHOOK_SECRET = WEBHOOK_SECRET;
+    process.env.MODEM_SECRET_KEY =
+      process.env.MODEM_SECRET_KEY ?? 'test-mock-token';
+    process.env.MODEM_WEBHOOK_SECRET = WEBHOOK_SECRET;
+    process.env.WEB_APP_URL =
+      process.env.WEB_APP_URL ?? 'http://localhost:3001';
     process.env.SUBSCRIPTION_PRICE_CENTS =
       process.env.SUBSCRIPTION_PRICE_CENTS ?? '99900';
     process.env.SUBSCRIPTION_ANNUAL_PRICE_CENTS =
@@ -71,7 +74,7 @@ describe('Platform subscriptions (e2e)', () => {
       .expect(201);
   });
 
-  it('activates Business subscription via Wave checkout webhook', async () => {
+  it('activates Business subscription via Modem Pay webhook', async () => {
     await activateSubscriptionForBusiness(
       app,
       businessId,

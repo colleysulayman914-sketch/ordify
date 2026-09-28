@@ -4,11 +4,14 @@ import {
   Inject,
   Injectable,
   Logger,
+  NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConflictError } from '../../common/errors';
 import {
+  ChargeAttempt,
   OrderStatus,
+  PaymentProvider,
   PaymentSessionStatus,
   PaymentStatus,
   Prisma,
@@ -20,18 +23,23 @@ import { InventoryService } from '../inventory/inventory.service';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import { SUBSCRIPTION_CLIENT_REF_PREFIX } from '../subscriptions/subscription.types';
 import { WhatsAppClient } from '../whatsapp/whatsapp.client';
-import { WaveClient } from './wave.client';
 import {
-  formatWaveAmount,
-  parseWaveAmountToCents,
-  toE164Mobile,
-  verifyWaveSignature,
-} from './wave.signature';
+  ModemChargeRejectedError,
+  ModemChargeUnknownError,
+  ModemClient,
+} from './modem.client';
+import {
+  centsToDalasis,
+  modemAmountMatches,
+  verifyModemSignature,
+} from './modem.signature';
 import type {
+  ModemNetwork,
+  ModemWebhookEvent,
   PaymentLinkSummary,
-  WaveCheckoutSession,
-  WaveWebhookPayload,
-} from './wave.types';
+  PublicCheckoutView,
+} from './modem.types';
+import { clientReferenceFromMetadata } from './modem.types';
 
 type OrderWithItems = {
   id: string;
@@ -54,6 +62,7 @@ type PaymentWithOrder = {
   status: PaymentSessionStatus;
   webhookEventId: string | null;
   order: {
+    status?: OrderStatus;
     items: Array<{ productId: string; quantity: number }>;
     customer: { phone: string | null };
     business: { whatsappPhoneNumberId: string | null };
@@ -66,6 +75,11 @@ const TERMINAL_PAYMENT_STATUSES: PaymentSessionStatus[] = [
   PaymentSessionStatus.FAILED,
 ];
 
+const OPEN_CHARGE_STATUSES: PaymentSessionStatus[] = [
+  PaymentSessionStatus.PENDING,
+  PaymentSessionStatus.FAILED,
+];
+
 @Injectable()
 export class PaymentsService {
   private readonly logger = new Logger(PaymentsService.name);
@@ -73,7 +87,7 @@ export class PaymentsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly inventory: InventoryService,
-    private readonly wave: WaveClient,
+    private readonly modem: ModemClient,
     private readonly whatsapp: WhatsAppClient,
     @Inject(forwardRef(() => SubscriptionsService))
     private readonly subscriptions: SubscriptionsService,
@@ -84,23 +98,23 @@ export class PaymentsService {
     rawBody: Buffer,
     signatureHeader: string | undefined,
   ): void {
-    const secret = this.config.WAVE_WEBHOOK_SECRET;
+    const secret = this.config.MODEM_WEBHOOK_SECRET;
     if (secret === undefined || secret.length === 0) {
       throw new ServiceUnavailableException(
-        'WAVE_WEBHOOK_SECRET is not configured.',
+        'MODEM_WEBHOOK_SECRET is not configured.',
       );
     }
     if (rawBody.length === 0) {
       throw new BadRequestException('Missing raw request body.');
     }
-    if (!verifyWaveSignature(rawBody, signatureHeader, secret)) {
-      throw new BadRequestException('Invalid Wave signature.');
+    if (!verifyModemSignature(rawBody, signatureHeader, secret)) {
+      throw new BadRequestException('Invalid Modem Pay signature.');
     }
   }
 
   /**
-   * Ensure a live payment link exists for an awaiting-payment order.
-   * Idempotent replays create a session when none exists yet.
+   * Ensure a live payment row exists for an awaiting-payment order.
+   * The Modem charge happens later, on the Ordify checkout screen.
    */
   async ensurePaymentForOrder(
     order: OrderWithItems,
@@ -120,8 +134,8 @@ export class PaymentsService {
   }
 
   /**
-   * Create a Wave checkout session for an awaiting-payment order.
-   * Idempotent if a payment row already exists for the order.
+   * Create the pending payment and an Ordify checkout link.
+   * Does not call Modem. One payment row per order.
    */
   async createForOrder(order: OrderWithItems): Promise<PaymentLinkSummary> {
     const existing = await this.prisma.payment.findUnique({
@@ -151,45 +165,26 @@ export class PaymentsService {
 
     const ttlMinutes = this.config.PAYMENT_SESSION_TTL_MINUTES;
     const expiresAt = new Date(Date.now() + ttlMinutes * 60_000);
-    const amount = formatWaveAmount(order.totalCents, order.currency);
-    const mobile =
-      customer?.phone !== undefined ? toE164Mobile(customer.phone) : undefined;
-
-    const session = await this.wave.createSession({
-      amount,
-      currency: order.currency,
-      clientReference: order.id,
-      ...(this.config.WAVE_SUCCESS_URL !== undefined
-        ? { successUrl: this.config.WAVE_SUCCESS_URL }
-        : {}),
-      ...(this.config.WAVE_ERROR_URL !== undefined
-        ? { errorUrl: this.config.WAVE_ERROR_URL }
-        : {}),
-      ...(mobile !== undefined ? { restrictPayerMobile: mobile } : {}),
-    });
-
-    const sessionExpires =
-      session.when_expires !== undefined &&
-      session.when_expires !== null &&
-      session.when_expires.length > 0
-        ? new Date(session.when_expires)
-        : expiresAt;
+    const paymentId = newId();
+    const launchUrl = this.checkoutUrl(paymentId);
 
     let payment;
     try {
       payment = await this.prisma.$transaction(async (tx) => {
         const created = await tx.payment.create({
           data: {
-            id: newId(),
+            id: paymentId,
             businessId: order.businessId,
             orderId: order.id,
-            sessionId: session.id,
+            provider: PaymentProvider.MODEM,
+            chargeState: ChargeAttempt.IDLE,
+            sessionId: null,
             clientReference: order.id,
-            launchUrl: session.wave_launch_url,
+            launchUrl,
             amountCents: order.totalCents,
             currency: order.currency,
             status: PaymentSessionStatus.PENDING,
-            expiresAt: sessionExpires,
+            expiresAt,
           },
         });
 
@@ -227,50 +222,193 @@ export class PaymentsService {
     return this.toSummary(payment);
   }
 
-  async handleWebhookPayload(payload: WaveWebhookPayload): Promise<void> {
-    if (payload.id.length === 0 || payload.type.length === 0) {
+  async getPublicCheckout(paymentId: string): Promise<PublicCheckoutView> {
+    const payment = await this.prisma.payment.findUnique({
+      where: { id: paymentId },
+    });
+    if (payment === null) {
+      throw new NotFoundException('Checkout not found.');
+    }
+    return this.toPublicCheckout(payment);
+  }
+
+  /**
+   * Start one Modem direct charge for this payment.
+   * A second call while a charge is in flight or already sent does not call Modem again.
+   */
+  async chargePayment(
+    paymentId: string,
+    network: ModemNetwork,
+    accountNumber: string,
+  ): Promise<PublicCheckoutView> {
+    const payment = await this.prisma.payment.findUnique({
+      where: { id: paymentId },
+    });
+    if (payment === null) {
+      throw new NotFoundException('Checkout not found.');
+    }
+    if (payment.expiresAt <= new Date()) {
+      throw new BadRequestException('This checkout has expired.');
+    }
+    if (
+      payment.status === PaymentSessionStatus.PAID ||
+      payment.status === PaymentSessionStatus.EXPIRED ||
+      payment.status === PaymentSessionStatus.CANCELLED
+    ) {
+      return this.toPublicCheckout(payment);
+    }
+    if (!this.canStartCharge(payment.chargeState, payment.status)) {
+      return this.toPublicCheckout(payment);
+    }
+
+    const claimed = await this.prisma.payment.updateMany({
+      where: {
+        id: payment.id,
+        chargeState: ChargeAttempt.IDLE,
+        status: { in: OPEN_CHARGE_STATUSES },
+        expiresAt: { gt: new Date() },
+      },
+      data: {
+        chargeState: ChargeAttempt.SUBMITTING,
+        status: PaymentSessionStatus.PENDING,
+        sessionId: null,
+      },
+    });
+    if (claimed.count === 0) {
+      const current = await this.prisma.payment.findUnique({
+        where: { id: payment.id },
+      });
+      if (current === null) {
+        throw new NotFoundException('Checkout not found.');
+      }
+      return this.toPublicCheckout(current);
+    }
+
+    try {
+      const intent = await this.modem.createDirectCharge({
+        amountDalasis: centsToDalasis(payment.amountCents),
+        currency: payment.currency,
+        network,
+        accountNumber,
+        clientReference: payment.clientReference,
+      });
+      const updated = await this.prisma.payment.update({
+        where: { id: payment.id },
+        data: {
+          sessionId: intent.paymentIntentId,
+          chargeState: ChargeAttempt.CHARGED,
+          ...(intent.expiresAt !== null
+            ? { expiresAt: new Date(intent.expiresAt) }
+            : {}),
+        },
+      });
+      return this.toPublicCheckout(updated);
+    } catch (error) {
+      if (error instanceof ModemChargeRejectedError) {
+        await this.prisma.payment.updateMany({
+          where: {
+            id: payment.id,
+            chargeState: ChargeAttempt.SUBMITTING,
+          },
+          data: {
+            chargeState: ChargeAttempt.IDLE,
+            status: PaymentSessionStatus.PENDING,
+          },
+        });
+        throw new BadRequestException(
+          'Mobile money rejected that number. Check the network and the 7-digit account number.',
+        );
+      }
+
+      await this.prisma.payment.updateMany({
+        where: {
+          id: payment.id,
+          chargeState: ChargeAttempt.SUBMITTING,
+        },
+        data: { chargeState: ChargeAttempt.UNKNOWN },
+      });
+      const current = await this.prisma.payment.findUnique({
+        where: { id: payment.id },
+      });
+      if (current === null) {
+        throw new ServiceUnavailableException(
+          'Payment is being confirmed. Do not pay again.',
+        );
+      }
+      if (!(error instanceof ModemChargeUnknownError)) {
+        this.logger.error(
+          {
+            paymentId: payment.id,
+            err: error instanceof Error ? error.message : String(error),
+          },
+          'Modem charge ended in an unknown state',
+        );
+      }
+      return this.toPublicCheckout(current);
+    }
+  }
+
+  async handleWebhookPayload(event: ModemWebhookEvent): Promise<void> {
+    const eventName = event.event;
+    if (eventName.length === 0) {
       return;
     }
 
-    const clientReference =
-      typeof payload.data.client_reference === 'string'
-        ? payload.data.client_reference
+    const payload = event.payload;
+    const clientReference = clientReferenceFromMetadata(payload?.metadata);
+    const paymentIntentId =
+      typeof payload?.payment_intent_id === 'string' &&
+      payload.payment_intent_id.length > 0
+        ? payload.payment_intent_id
         : undefined;
 
     if (
       clientReference !== undefined &&
       clientReference.startsWith(SUBSCRIPTION_CLIENT_REF_PREFIX)
     ) {
-      const alreadySub = await this.prisma.subscriptionPayment.findFirst({
-        where: { webhookEventId: payload.id },
-      });
-      if (alreadySub !== null) {
+      await this.subscriptions.handleWebhookPayload(event);
+      return;
+    }
+
+    if (paymentIntentId !== undefined) {
+      const subscriptionPayment =
+        await this.prisma.subscriptionPayment.findFirst({
+          where: { sessionId: paymentIntentId },
+        });
+      if (subscriptionPayment !== null) {
+        await this.subscriptions.handleWebhookPayload(event);
         return;
       }
-      await this.subscriptions.handleWebhookPayload(payload);
+    }
+
+    if (eventName === 'charge.succeeded') {
+      const chargeId = payload?.id;
+      if (chargeId === undefined || chargeId.length === 0) {
+        throw new ServiceUnavailableException('Charge event missing id.');
+      }
+      const already = await this.prisma.payment.findFirst({
+        where: { webhookEventId: chargeId },
+      });
+      if (already !== null) {
+        return;
+      }
+      await this.markPaidFromWebhook(event);
       return;
     }
 
-    const already = await this.prisma.payment.findFirst({
-      where: { webhookEventId: payload.id },
-    });
-    if (already !== null) {
+    if (
+      eventName === 'charge.failed' ||
+      eventName === 'charge.cancelled' ||
+      eventName === 'payment_intent.cancelled'
+    ) {
+      await this.markFailedFromWebhook(event);
       return;
     }
 
-    switch (payload.type) {
-      case 'checkout.session.completed':
-        await this.markPaidFromWebhook(payload);
-        break;
-      case 'checkout.session.payment_failed':
-        await this.markFailedFromWebhook(payload);
-        break;
-      default:
-        this.logger.debug({ type: payload.type }, 'Ignoring Wave webhook type');
-    }
+    this.logger.debug({ event: eventName }, 'Ignoring Modem webhook event');
   }
 
-  /** Expire overdue PENDING payments and orphan reservations (FR-13). */
+  /** Expire overdue payments locally. A later charge.succeeded can still settle. */
   async expireDuePayments(): Promise<number> {
     let count = 0;
     count += await this.expireDuePaymentSessions();
@@ -281,7 +419,9 @@ export class PaymentsService {
   private async expireDuePaymentSessions(): Promise<number> {
     const due = await this.prisma.payment.findMany({
       where: {
-        status: PaymentSessionStatus.PENDING,
+        status: {
+          in: [PaymentSessionStatus.PENDING, PaymentSessionStatus.FAILED],
+        },
         expiresAt: { lt: new Date() },
       },
       orderBy: { expiresAt: 'asc' },
@@ -291,64 +431,11 @@ export class PaymentsService {
     let count = 0;
     for (const row of due) {
       try {
-        const payment = await this.prisma.payment.findUnique({
-          where: { id: row.id },
-          include: {
-            order: { include: { items: true, customer: true, business: true } },
-          },
-        });
-        if (
-          payment === null ||
-          payment.status !== PaymentSessionStatus.PENDING
-        ) {
-          continue;
-        }
-
-        if (payment.sessionId !== null) {
-          try {
-            const session = await this.wave.getSession(payment.sessionId);
-            if (this.isWaveSessionPaid(session)) {
-              this.assertSessionAmount(session, payment);
-              const claimed = await this.applyPaid(
-                payment,
-                undefined,
-                'reserved',
-              );
-              if (claimed) {
-                count += 1;
-              }
-              continue;
-            }
-          } catch (error) {
-            this.logger.warn(
-              {
-                paymentId: payment.id,
-                err: error instanceof Error ? error.message : String(error),
-              },
-              'Wave getSession failed during expire sweep; proceeding with release',
-            );
-          }
-        }
-
         const released = await this.releasePayment(
-          payment.id,
+          row.id,
           PaymentSessionStatus.EXPIRED,
           undefined,
         );
-        if (released && payment.sessionId !== null) {
-          try {
-            await this.wave.expireSession(payment.sessionId);
-          } catch (error) {
-            this.logger.warn(
-              {
-                paymentId: payment.id,
-                sessionId: payment.sessionId,
-                err: error instanceof Error ? error.message : String(error),
-              },
-              'Wave expireSession failed after DB release',
-            );
-          }
-        }
         if (released) {
           count += 1;
         }
@@ -442,96 +529,69 @@ export class PaymentsService {
     return claimed;
   }
 
-  private async markPaidFromWebhook(
-    payload: WaveWebhookPayload,
-  ): Promise<void> {
-    const sessionId = payload.data.id;
-    const clientReference =
-      typeof payload.data.client_reference === 'string'
-        ? payload.data.client_reference
+  private async markPaidFromWebhook(event: ModemWebhookEvent): Promise<void> {
+    const payload = event.payload;
+    const chargeId = payload?.id ?? '';
+    const clientReference = clientReferenceFromMetadata(payload?.metadata);
+    const sessionId =
+      typeof payload?.payment_intent_id === 'string'
+        ? payload.payment_intent_id
         : undefined;
 
     const payment = await this.prisma.payment.findFirst({
       where:
         clientReference !== undefined
           ? {
-              OR: [{ sessionId }, { clientReference }],
+              OR: [
+                ...(sessionId !== undefined ? [{ sessionId }] : []),
+                { clientReference },
+              ],
             }
-          : { sessionId },
+          : { sessionId: sessionId ?? '' },
       include: {
         order: { include: { items: true, customer: true, business: true } },
       },
     });
 
     if (payment === null) {
-      this.logger.warn({ sessionId }, 'Payment not found for Wave webhook');
+      this.logger.warn(
+        { sessionId, clientReference },
+        'Payment not found for Modem webhook',
+      );
       throw new ServiceUnavailableException(
         'Payment record not found; retry later.',
       );
     }
 
     if (payment.status === PaymentSessionStatus.PAID) {
-      if (payment.webhookEventId === null) {
+      if (payment.webhookEventId === null && chargeId.length > 0) {
         await this.prisma.payment.update({
           where: { id: payment.id },
-          data: { webhookEventId: payload.id },
+          data: { webhookEventId: chargeId },
         });
       }
       return;
     }
 
-    this.assertWebhookPaymentPayload(payload, payment);
+    this.assertWebhookAmount(payload, payment);
 
-    if (payment.status !== PaymentSessionStatus.PENDING) {
-      if (TERMINAL_PAYMENT_STATUSES.includes(payment.status)) {
-        if (payment.sessionId !== null) {
-          const session = await this.wave.getSession(payment.sessionId);
-          if (!this.isWaveSessionPaid(session)) {
-            this.logger.warn(
-              { paymentId: payment.id, status: payment.status },
-              'Late webhook for terminal payment but Wave session not succeeded',
-            );
-            return;
-          }
-        }
-        try {
-          await this.inventory.assertAvailableForOrderItems(
-            payment.businessId,
-            payment.order.items,
-          );
-        } catch (error) {
-          if (error instanceof ConflictError) {
-            this.logger.error(
-              {
-                paymentId: payment.id,
-                orderId: payment.orderId,
-                err: error.message,
-              },
-              'Late payment cannot be reconciled: insufficient available stock',
-            );
-            throw new ServiceUnavailableException(
-              'Inventory unavailable for late payment reconciliation.',
-            );
-          }
-          throw error;
-        }
-        const claimed = await this.applyPaid(payment, payload.id, 'available');
-        if (claimed) {
-          await this.notifyCustomer({
-            business: payment.order.business,
-            customerPhone: payment.order.customer.phone,
-            body: `Payment received ✅ Order ${payment.orderId} is confirmed. Thanks for shopping with us!`,
-          });
-        }
-      }
-      return;
-    }
+    const awaiting =
+      payment.order.status === undefined ||
+      payment.order.status === OrderStatus.AWAITING_PAYMENT;
+    const fulfillment = awaiting ? 'reserved' : 'available';
 
     try {
-      await this.inventory.assertReservedForOrderItems(
-        payment.businessId,
-        payment.order.items,
-      );
+      if (fulfillment === 'reserved') {
+        await this.inventory.assertReservedForOrderItems(
+          payment.businessId,
+          payment.order.items,
+        );
+      } else {
+        await this.inventory.assertAvailableForOrderItems(
+          payment.businessId,
+          payment.order.items,
+        );
+      }
     } catch (error) {
       if (error instanceof ConflictError) {
         this.logger.error(
@@ -540,16 +600,15 @@ export class PaymentsService {
             orderId: payment.orderId,
             err: error.message,
           },
-          'Cannot accept payment: inventory no longer reserved',
+          'Payment received but stock cannot be sold',
         );
-        throw new ServiceUnavailableException(
-          'Inventory unavailable; payment cannot be confirmed.',
-        );
+        await this.applyPaidUnfulfilled(payment, chargeId);
+        return;
       }
       throw error;
     }
 
-    const claimed = await this.applyPaid(payment, payload.id, 'reserved');
+    const claimed = await this.applyPaid(payment, chargeId, fulfillment);
     if (claimed) {
       await this.notifyCustomer({
         business: payment.order.business,
@@ -559,26 +618,50 @@ export class PaymentsService {
     }
   }
 
-  private async markFailedFromWebhook(
-    payload: WaveWebhookPayload,
-  ): Promise<void> {
-    const sessionId = payload.data.id;
+  private async markFailedFromWebhook(event: ModemWebhookEvent): Promise<void> {
+    const payload = event.payload;
+    const chargeId = payload?.id;
+    const clientReference = clientReferenceFromMetadata(payload?.metadata);
+    const sessionId =
+      typeof payload?.payment_intent_id === 'string'
+        ? payload.payment_intent_id
+        : undefined;
+
     const payment = await this.prisma.payment.findFirst({
-      where: { sessionId },
+      where:
+        clientReference !== undefined
+          ? {
+              OR: [
+                ...(sessionId !== undefined ? [{ sessionId }] : []),
+                { clientReference },
+              ],
+            }
+          : sessionId !== undefined
+            ? { sessionId }
+            : { id: '00000000-0000-0000-0000-000000000000' },
     });
     if (payment === null || payment.status !== PaymentSessionStatus.PENDING) {
       return;
     }
 
     this.logger.warn(
-      { paymentId: payment.id, eventId: payload.id },
-      'Wave payment_failed; stock stays reserved until expiry',
+      { paymentId: payment.id, eventId: chargeId },
+      'Modem charge failed; stock stays reserved until expiry or a successful charge',
     );
 
     try {
-      await this.prisma.payment.update({
-        where: { id: payment.id },
-        data: { webhookEventId: payload.id },
+      await this.prisma.payment.updateMany({
+        where: {
+          id: payment.id,
+          status: PaymentSessionStatus.PENDING,
+        },
+        data: {
+          status: PaymentSessionStatus.FAILED,
+          chargeState: ChargeAttempt.IDLE,
+          ...(chargeId !== undefined && chargeId.length > 0
+            ? { webhookEventId: chargeId }
+            : {}),
+        },
       });
     } catch (error) {
       if (
@@ -598,7 +681,7 @@ export class PaymentsService {
       await this.notifyCustomer({
         business: order.business,
         customerPhone: order.customer.phone,
-        body: `Payment did not go through 😅 Your order is still waiting. Open your payment link again or wait for it to expire and checkout once more.`,
+        body: `Payment did not go through. Your order is still waiting. Open your checkout link to try again, or wait for it to expire.`,
       });
     }
   }
@@ -612,7 +695,7 @@ export class PaymentsService {
     await this.prisma.$transaction(async (tx) => {
       const fromStatuses =
         fulfillment === 'reserved'
-          ? [PaymentSessionStatus.PENDING]
+          ? [PaymentSessionStatus.PENDING, PaymentSessionStatus.FAILED]
           : TERMINAL_PAYMENT_STATUSES;
 
       const result = await tx.payment.updateMany({
@@ -622,7 +705,9 @@ export class PaymentsService {
         },
         data: {
           status: PaymentSessionStatus.PAID,
-          ...(webhookEventId !== undefined ? { webhookEventId } : {}),
+          ...(webhookEventId !== undefined && webhookEventId.length > 0
+            ? { webhookEventId }
+            : {}),
         },
       });
       if (result.count === 0) {
@@ -666,6 +751,50 @@ export class PaymentsService {
     return claimed;
   }
 
+  private async applyPaidUnfulfilled(
+    payment: PaymentWithOrder,
+    webhookEventId: string,
+  ): Promise<boolean> {
+    let claimed = false;
+    await this.prisma.$transaction(async (tx) => {
+      const result = await tx.payment.updateMany({
+        where: {
+          id: payment.id,
+          status: {
+            in: [
+              PaymentSessionStatus.PENDING,
+              PaymentSessionStatus.FAILED,
+              PaymentSessionStatus.EXPIRED,
+              PaymentSessionStatus.CANCELLED,
+            ],
+          },
+        },
+        data: {
+          status: PaymentSessionStatus.PAID,
+          ...(webhookEventId.length > 0 ? { webhookEventId } : {}),
+        },
+      });
+      if (result.count === 0) {
+        return;
+      }
+      claimed = true;
+      await tx.order.update({
+        where: { id: payment.orderId },
+        data: {
+          status: OrderStatus.DISPUTED,
+          paymentStatus: PaymentStatus.PAID,
+        },
+      });
+    });
+    if (claimed) {
+      this.logger.error(
+        { paymentId: payment.id, orderId: payment.orderId },
+        'Stored a paid order that needs a manual refund or fulfillment',
+      );
+    }
+    return claimed;
+  }
+
   private async releasePayment(
     paymentId: string,
     nextStatus:
@@ -680,7 +809,11 @@ export class PaymentsService {
         order: { include: { items: true, customer: true, business: true } },
       },
     });
-    if (payment === null || payment.status !== PaymentSessionStatus.PENDING) {
+    if (
+      payment === null ||
+      (payment.status !== PaymentSessionStatus.PENDING &&
+        payment.status !== PaymentSessionStatus.FAILED)
+    ) {
       return false;
     }
 
@@ -689,7 +822,9 @@ export class PaymentsService {
       const result = await tx.payment.updateMany({
         where: {
           id: payment.id,
-          status: PaymentSessionStatus.PENDING,
+          status: {
+            in: [PaymentSessionStatus.PENDING, PaymentSessionStatus.FAILED],
+          },
         },
         data: {
           status: nextStatus,
@@ -731,22 +866,21 @@ export class PaymentsService {
       await this.notifyCustomer({
         business: payment.order.business,
         customerPhone: payment.order.customer.phone,
-        body: `Payment window closed for order ${payment.orderId}. Reserved items were released. You can checkout again anytime 🛒`,
+        body: `Payment window closed for order ${payment.orderId}. Reserved items were released. You can checkout again anytime.`,
       });
     }
 
     return claimed;
   }
 
-  private assertWebhookPaymentPayload(
-    payload: WaveWebhookPayload,
+  private assertWebhookAmount(
+    payload: ModemWebhookEvent['payload'],
     payment: { amountCents: number; currency: string },
   ): void {
-    const amount = payload.data.amount;
-    const currency = payload.data.currency;
+    const amount = payload?.amount;
+    const currency = payload?.currency;
     if (
       amount === undefined ||
-      amount.length === 0 ||
       currency === undefined ||
       currency.length === 0
     ) {
@@ -754,51 +888,40 @@ export class PaymentsService {
         'Webhook missing amount or currency.',
       );
     }
-    if (payload.data.checkout_status !== 'complete') {
-      throw new ServiceUnavailableException(
-        'Webhook checkout_status is not complete.',
-      );
-    }
-    if (payload.data.payment_status !== 'succeeded') {
-      throw new ServiceUnavailableException(
-        'Webhook payment_status is not succeeded.',
-      );
-    }
-    const cents = parseWaveAmountToCents(amount, currency);
-    if (cents !== payment.amountCents || currency !== payment.currency) {
+    if (
+      !modemAmountMatches(
+        payment.amountCents,
+        amount,
+        currency,
+        payment.currency,
+      )
+    ) {
       this.logger.error(
         {
-          expectedCents: payment.amountCents,
-          gotCents: cents,
+          expectedDalasis: centsToDalasis(payment.amountCents),
+          gotAmount: amount,
           expectedCurrency: payment.currency,
           gotCurrency: currency,
         },
-        'Wave amount/currency mismatch; refusing to mark paid',
+        'Modem amount/currency mismatch; refusing to mark paid',
       );
-      throw new ServiceUnavailableException('Wave amount/currency mismatch.');
+      throw new ServiceUnavailableException('Modem amount/currency mismatch.');
     }
   }
 
-  private assertSessionAmount(
-    session: WaveCheckoutSession,
-    payment: { amountCents: number; currency: string },
-  ): void {
-    const cents = parseWaveAmountToCents(session.amount, session.currency);
-    if (
-      cents !== payment.amountCents ||
-      session.currency !== payment.currency
-    ) {
-      throw new ServiceUnavailableException(
-        'Wave session amount/currency mismatch.',
-      );
+  private canStartCharge(
+    chargeState: ChargeAttempt,
+    status: PaymentSessionStatus,
+  ): boolean {
+    if (chargeState !== ChargeAttempt.IDLE) {
+      return false;
     }
+    return OPEN_CHARGE_STATUSES.includes(status);
   }
 
-  private isWaveSessionPaid(session: WaveCheckoutSession): boolean {
-    return (
-      session.checkout_status === 'complete' &&
-      session.payment_status === 'succeeded'
-    );
+  private checkoutUrl(paymentId: string): string {
+    const base = this.config.WEB_APP_URL.replace(/\/$/, '');
+    return `${base}/pay/${paymentId}`;
   }
 
   private async notifyPaymentLink(input: {
@@ -812,12 +935,15 @@ export class PaymentsService {
     if (input.launchUrl === null) {
       return;
     }
-    const total = (input.totalCents / 100).toFixed(2);
+    const dalasis = centsToDalasis(input.totalCents);
+    const total = Number.isInteger(dalasis)
+      ? String(dalasis)
+      : dalasis.toFixed(2);
     await this.notifyCustomer({
       business: input.business,
       customerPhone: input.customerPhone,
       body: [
-        `Your order is ready for payment 💳`,
+        `Your order is ready for payment.`,
         `Order: ${input.orderId}`,
         `Total: ${total} ${input.currency}`,
         `Pay here: ${input.launchUrl}`,
@@ -876,7 +1002,8 @@ export class PaymentsService {
   }): PaymentLinkSummary {
     const now = new Date();
     const isLive =
-      payment.status === PaymentSessionStatus.PENDING &&
+      (payment.status === PaymentSessionStatus.PENDING ||
+        payment.status === PaymentSessionStatus.FAILED) &&
       payment.expiresAt > now;
 
     return {
@@ -887,6 +1014,28 @@ export class PaymentsService {
       expiresAt: payment.expiresAt,
       amountCents: payment.amountCents,
       currency: payment.currency,
+    };
+  }
+
+  private toPublicCheckout(payment: {
+    id: string;
+    amountCents: number;
+    currency: string;
+    status: PaymentSessionStatus;
+    chargeState: ChargeAttempt;
+    expiresAt: Date;
+  }): PublicCheckoutView {
+    return {
+      id: payment.id,
+      amountCents: payment.amountCents,
+      amountDalasis: centsToDalasis(payment.amountCents),
+      currency: payment.currency,
+      status: payment.status,
+      chargeState: payment.chargeState,
+      expiresAt: payment.expiresAt,
+      confirming:
+        payment.chargeState === ChargeAttempt.UNKNOWN ||
+        payment.chargeState === ChargeAttempt.SUBMITTING,
     };
   }
 }

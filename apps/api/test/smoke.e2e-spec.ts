@@ -14,7 +14,7 @@ import {
 import { activateSubscriptionForBusiness } from './helpers/activate-subscription';
 
 const WEBHOOK_SECRET =
-  process.env.WAVE_WEBHOOK_SECRET ?? 'ci-wave-webhook-secret-for-tests!!';
+  process.env.MODEM_WEBHOOK_SECRET ?? 'ci-modem-webhook-secret-for-tests!!';
 
 /**
  * Smoke — does the full stack come up?
@@ -34,8 +34,11 @@ describe('Smoke (e2e)', () => {
   let customerId: string;
 
   beforeAll(async () => {
-    process.env.WAVE_API_KEY = process.env.WAVE_API_KEY ?? 'test-mock-token';
-    process.env.WAVE_WEBHOOK_SECRET = WEBHOOK_SECRET;
+    process.env.MODEM_SECRET_KEY =
+      process.env.MODEM_SECRET_KEY ?? 'test-mock-token';
+    process.env.MODEM_WEBHOOK_SECRET = WEBHOOK_SECRET;
+    process.env.WEB_APP_URL =
+      process.env.WEB_APP_URL ?? 'http://localhost:3001';
 
     const moduleFixture = await Test.createTestingModule({
       imports: [AppModule],
@@ -202,10 +205,8 @@ describe('Smoke (e2e)', () => {
 
     expect(order.body.status).toBe('AWAITING_PAYMENT');
     expect(order.body.items).toHaveLength(1);
-    if (process.env.WAVE_API_KEY === 'test-mock-token') {
-      expect(order.body.payment?.launchUrl).toEqual(expect.any(String));
-      expect(order.body.paymentStatus).toBe('PENDING');
-    }
+    expect(order.body.payment?.launchUrl).toContain('/pay/');
+    expect(order.body.paymentStatus).toBe('PENDING');
 
     const inventory = await request(app.getHttpServer())
       .get(`/v1/businesses/${businessId}/products/${productId}/inventory`)

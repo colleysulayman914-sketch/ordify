@@ -2,9 +2,10 @@ import { ServiceUnavailableException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { APP_CONFIG } from '../../common/config';
 import { PrismaService } from '../../common/prisma';
-import { WaveClient } from '../payments/wave.client';
+import { ModemClient } from '../payments/modem.client';
 import {
   BillingInterval,
+  ChargeAttempt,
   PaymentSessionStatus,
   SubscriptionPlanTier,
   SubscriptionStatus,
@@ -28,8 +29,8 @@ describe('SubscriptionsService', () => {
     $transaction: jest.fn(),
   };
 
-  const wave = {
-    createSession: jest.fn(),
+  const modem = {
+    createDirectCharge: jest.fn(),
   };
 
   const config = {
@@ -40,8 +41,6 @@ describe('SubscriptionsService', () => {
     SUBSCRIPTION_PERIOD_DAYS: 30,
     SUBSCRIPTION_ANNUAL_PERIOD_DAYS: 365,
     SUBSCRIPTION_CHECKOUT_TTL_MINUTES: 60,
-    WAVE_SUCCESS_URL: undefined,
-    WAVE_ERROR_URL: undefined,
   };
 
   let service: SubscriptionsService;
@@ -52,7 +51,7 @@ describe('SubscriptionsService', () => {
       providers: [
         SubscriptionsService,
         { provide: PrismaService, useValue: prisma },
-        { provide: WaveClient, useValue: wave },
+        { provide: ModemClient, useValue: modem },
         { provide: APP_CONFIG, useValue: config },
       ],
     }).compile();
@@ -133,15 +132,13 @@ describe('SubscriptionsService', () => {
 
     await expect(
       service.handleWebhookPayload({
-        id: 'evt-1',
-        type: 'checkout.session.completed',
-        data: {
-          id: 'cos-1',
-          amount: '1.00',
+        event: 'charge.succeeded',
+        payload: {
+          id: 'evt-1',
+          amount: 1,
           currency: 'GMD',
-          checkout_status: 'complete',
-          payment_status: 'succeeded',
-          client_reference: 'sub:sp-1',
+          payment_intent_id: 'cos-1',
+          metadata: { client_reference: 'sub:sp-1' },
         },
       }),
     ).rejects.toBeInstanceOf(ServiceUnavailableException);
@@ -166,5 +163,85 @@ describe('SubscriptionsService', () => {
         }),
       }),
     );
+  });
+
+  it('charges 999 dalasis once and skips a second charge while waiting', async () => {
+    prisma.businessSubscription.findUnique.mockResolvedValue({
+      id: 'sub-1',
+      status: SubscriptionStatus.EXPIRED,
+      planTier: SubscriptionPlanTier.STARTER,
+      billingInterval: null,
+      amountCents: 0,
+      currency: 'GMD',
+      trialEndsAt: new Date(Date.now() - 1000),
+      currentPeriodStart: null,
+      currentPeriodEnd: new Date(Date.now() - 1000),
+    });
+    prisma.subscriptionPayment.findFirst.mockResolvedValueOnce(null);
+    prisma.subscriptionPayment.create.mockImplementation(
+      async ({ data }: { data: Record<string, unknown> }) => data,
+    );
+    prisma.subscriptionPayment.updateMany.mockResolvedValue({ count: 1 });
+    prisma.subscriptionPayment.update.mockImplementation(
+      async ({
+        data,
+      }: {
+        data: { sessionId: string; chargeState: string };
+      }) => ({
+        id: 'sp-1',
+        sessionId: data.sessionId,
+        launchUrl: null,
+        status: PaymentSessionStatus.PENDING,
+        chargeState: data.chargeState,
+        expiresAt: new Date(Date.now() + 60_000),
+        amountCents: 99900,
+        currency: 'GMD',
+        billingInterval: BillingInterval.MONTHLY,
+        clientReference: 'sub:sp-1',
+      }),
+    );
+    modem.createDirectCharge.mockResolvedValue({
+      paymentIntentId: 'mpi-1',
+      expiresAt: null,
+    });
+
+    const checkout = await service.createCheckout(
+      'biz-1',
+      BillingInterval.MONTHLY,
+      'wave',
+      '7000001',
+    );
+    expect(modem.createDirectCharge).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amountDalasis: 999,
+        currency: 'GMD',
+        network: 'wave',
+        accountNumber: '7000001',
+      }),
+    );
+    expect(checkout.chargeState).toBe(ChargeAttempt.CHARGED);
+    expect(checkout.launchUrl).toBeNull();
+
+    modem.createDirectCharge.mockClear();
+    prisma.subscriptionPayment.findFirst.mockResolvedValue({
+      id: 'sp-1',
+      status: PaymentSessionStatus.PENDING,
+      chargeState: ChargeAttempt.CHARGED,
+      billingInterval: BillingInterval.MONTHLY,
+      expiresAt: new Date(Date.now() + 60_000),
+      amountCents: 99900,
+      currency: 'GMD',
+      sessionId: 'mpi-1',
+      launchUrl: null,
+      clientReference: 'sub:sp-1',
+    });
+
+    await service.createCheckout(
+      'biz-1',
+      BillingInterval.MONTHLY,
+      'wave',
+      '7000002',
+    );
+    expect(modem.createDirectCharge).not.toHaveBeenCalled();
   });
 });

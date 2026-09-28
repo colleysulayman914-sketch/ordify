@@ -10,11 +10,11 @@ import {
 import { SkipThrottle } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { PaymentsService } from './payments.service';
-import type { WaveWebhookPayload } from './wave.types';
+import type { ModemWebhookEvent } from './modem.types';
 
 type RawBodyRequest = Request & { rawBody?: Buffer };
 
-@Controller('payments/wave')
+@Controller('payments/modem')
 @SkipThrottle()
 export class PaymentsController {
   constructor(private readonly payments: PaymentsService) {}
@@ -23,8 +23,8 @@ export class PaymentsController {
   @HttpCode(200)
   async receive(
     @Req() req: RawBodyRequest,
-    @Headers('wave-signature') signature: string | undefined,
-    @Body() payload: WaveWebhookPayload,
+    @Headers('x-modem-signature') signature: string | undefined,
+    @Body() payload: ModemWebhookEvent,
   ) {
     const rawBody = req.rawBody;
     if (rawBody === undefined) {
