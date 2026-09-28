@@ -1,21 +1,24 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState, useTransition } from 'react';
+import {
+  ProfileEditDialog,
+  type ProfileUser,
+} from '@/components/profile/ProfileEditDialog';
 
 export function DashboardHeader({
-  userName,
-  avatarUrl,
+  user,
   onMenuClick,
 }: {
-  userName: string;
-  avatarUrl?: string | null;
+  user: ProfileUser;
   onMenuClick?: () => void;
 }) {
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
+  const userName = user.name ?? user.email;
   const [pending, startTransition] = useTransition();
   const menuRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -105,9 +108,9 @@ export function DashboardHeader({
               onClick={() => setMenuOpen((open) => !open)}
             >
               <span className="admin-topbar__avatar" aria-hidden>
-                {avatarUrl !== undefined && avatarUrl !== null && avatarUrl.length > 0 ? (
+                {user.avatarUrl !== null && user.avatarUrl.length > 0 ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={avatarUrl} alt="" />
+                  <img src={user.avatarUrl} alt="" />
                 ) : (
                   userName.slice(0, 1).toUpperCase()
                 )}
@@ -119,14 +122,16 @@ export function DashboardHeader({
             </button>
             {menuOpen && (
               <div className="admin-topbar__dropdown" role="menu">
-                <Link
-                  href="/profile"
+                <button
+                  type="button"
                   role="menuitem"
-                  className="admin-topbar__dropdown-item"
-                  onClick={() => setMenuOpen(false)}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setProfileOpen(true);
+                  }}
                 >
                   Edit Profile
-                </Link>
+                </button>
                 <button
                   type="button"
                   role="menuitem"
@@ -142,6 +147,12 @@ export function DashboardHeader({
           </div>
         </div>
       </header>
+
+      <ProfileEditDialog
+        user={user}
+        open={profileOpen}
+        onClose={() => setProfileOpen(false)}
+      />
 
       {logoutOpen && (
         <div className="admin-modal" role="presentation">

@@ -1283,6 +1283,21 @@
   overflow-x: auto;
 }
 
+.subscription-includes {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.subscription-includes li + li {
+  margin-top: 4px;
+}
+
+.subscription-note {
+  margin: 0;
+  padding: 16px 20px 18px;
+  font-size: 12px;
+}
+
 .products-pagination {
   display: flex;
   flex-wrap: wrap;
