@@ -1,5 +1,7 @@
 'use client';
 
+export const MOBILE_MONEY_ACCOUNT_LENGTH = 9;
+
 export const MOBILE_MONEY_NETWORKS = [
   { value: 'wave', label: 'Wave' },
   { value: 'afrimoney', label: 'AfriMoney' },
@@ -41,13 +43,17 @@ export function MobileMoneyFields({
         <input
           inputMode="numeric"
           autoComplete="off"
-          maxLength={7}
-          pattern="\d{7}"
-          placeholder="7 digits"
+          maxLength={MOBILE_MONEY_ACCOUNT_LENGTH}
+          pattern="\d{9}"
+          placeholder="9 digits"
           value={accountNumber}
           disabled={disabled}
           onChange={(event) =>
-            onAccountNumber(event.target.value.replace(/\D/g, '').slice(0, 7))
+            onAccountNumber(
+              event.target.value
+                .replace(/\D/g, '')
+                .slice(0, MOBILE_MONEY_ACCOUNT_LENGTH),
+            )
           }
         />
       </label>

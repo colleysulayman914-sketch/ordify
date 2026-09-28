@@ -14,7 +14,7 @@ export async function activateSubscriptionForBusiness(
     .send({
       interval: 'MONTHLY',
       network: 'wave',
-      accountNumber: '7000001',
+      accountNumber: '700000001',
     })
     .expect(201);
 

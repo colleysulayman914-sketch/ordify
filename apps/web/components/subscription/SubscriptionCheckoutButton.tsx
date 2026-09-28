@@ -2,11 +2,23 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useState, type FormEvent } from 'react';
-import { MobileMoneyFields } from '@/components/pay/MobileMoneyFields';
+import {
+  MOBILE_MONEY_ACCOUNT_LENGTH,
+  MobileMoneyFields,
+} from '@/components/pay/MobileMoneyFields';
 import {
   getSubscriptionStatus,
   startSubscriptionCheckout,
 } from '@/lib/actions/subscription';
+import type { SubscriptionSummary } from '@/lib/types';
+
+function isPaidBusinessPlan(status: SubscriptionSummary) {
+  return (
+    status.planTier === 'BUSINESS' &&
+    status.status === 'ACTIVE' &&
+    !status.onTrial
+  );
+}
 
 type Phase = 'form' | 'waiting' | 'done';
 
@@ -44,7 +56,7 @@ export function SubscriptionCheckoutButton({
     const poll = async () => {
       const status = await getSubscriptionStatus(businessId);
       if (stopped) return;
-      if (!status.checkoutRequired) {
+      if (isPaidBusinessPlan(status)) {
         setPhase('done');
         setMessage('Payment received. Your Business plan is active.');
         router.refresh();
@@ -62,7 +74,7 @@ export function SubscriptionCheckoutButton({
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    if (accountNumber.length !== 7 || submitting) return;
+    if (accountNumber.length !== MOBILE_MONEY_ACCOUNT_LENGTH || submitting) return;
     setSubmitting(true);
     setMessage(null);
     const result = await startSubscriptionCheckout(businessId, {
@@ -147,7 +159,10 @@ export function SubscriptionCheckoutButton({
                     <button
                       type="submit"
                       className="btn-primary"
-                      disabled={submitting || accountNumber.length !== 7}
+                      disabled={
+                        submitting ||
+                        accountNumber.length !== MOBILE_MONEY_ACCOUNT_LENGTH
+                      }
                     >
                       {submitting ? 'Sending…' : 'Pay 999 GMD'}
                     </button>

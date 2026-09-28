@@ -1,7 +1,10 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
-import { MobileMoneyFields } from '@/components/pay/MobileMoneyFields';
+import {
+  MOBILE_MONEY_ACCOUNT_LENGTH,
+  MobileMoneyFields,
+} from '@/components/pay/MobileMoneyFields';
 import {
   loadPublicCheckout,
   submitPublicCharge,
@@ -50,7 +53,7 @@ export function PayCheckout({ paymentId }: { paymentId: string }) {
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    if (accountNumber.length !== 7 || submitting) return;
+    if (accountNumber.length !== MOBILE_MONEY_ACCOUNT_LENGTH || submitting) return;
     setSubmitting(true);
     setMessage(null);
     const result = await submitPublicCharge(paymentId, {
@@ -121,7 +124,10 @@ export function PayCheckout({ paymentId }: { paymentId: string }) {
               <button
                 type="submit"
                 className="btn-primary"
-                disabled={submitting || accountNumber.length !== 7}
+                disabled={
+                  submitting ||
+                  accountNumber.length !== MOBILE_MONEY_ACCOUNT_LENGTH
+                }
               >
                 {submitting ? 'Sending…' : 'Pay now'}
               </button>

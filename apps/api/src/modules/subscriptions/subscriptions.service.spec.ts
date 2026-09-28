@@ -209,14 +209,14 @@ describe('SubscriptionsService', () => {
       'biz-1',
       BillingInterval.MONTHLY,
       'wave',
-      '7000001',
+      '700000001',
     );
     expect(modem.createDirectCharge).toHaveBeenCalledWith(
       expect.objectContaining({
         amountDalasis: 999,
         currency: 'GMD',
         network: 'wave',
-        accountNumber: '7000001',
+        accountNumber: '700000001',
       }),
     );
     expect(checkout.chargeState).toBe(ChargeAttempt.CHARGED);

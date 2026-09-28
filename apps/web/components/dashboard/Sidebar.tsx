@@ -6,7 +6,7 @@ import { DashboardNavIcon } from '@/components/icons/DashboardNavIcon';
 import { Logo } from '@/components/marketing/Logo';
 import { dashboardLinks } from '@/lib/dashboard-nav';
 
-export function Sidebar({ businessId, businessName }: { businessId: string; businessName: string }) {
+export function Sidebar({ businessId }: { businessId: string }) {
   const pathname = usePathname();
   const base = `/businesses/${businessId}`;
 
@@ -14,16 +14,6 @@ export function Sidebar({ businessId, businessName }: { businessId: string; busi
     <aside className="admin-sidebar">
       <div className="admin-sidebar__brand">
         <Logo size="sidebar" className="admin-sidebar__logo" />
-      </div>
-
-      <div className="admin-sidebar__profile">
-        <div className="admin-sidebar__avatar" aria-hidden>
-          {businessName.slice(0, 1).toUpperCase()}
-        </div>
-        <div className="admin-sidebar__profile-copy">
-          <p className="admin-sidebar__profile-name">{businessName}</p>
-          <p className="admin-sidebar__profile-role">Business dashboard</p>
-        </div>
       </div>
 
       <nav className="admin-sidebar__nav" aria-label="Business navigation">

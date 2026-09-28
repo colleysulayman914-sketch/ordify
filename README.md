@@ -69,7 +69,7 @@ Inbound texts create customer + conversation + message, then the AI orchestrator
 
 Webhook: `POST /v1/payments/modem/webhook` (`x-modem-signature`, HMAC-SHA512 of the raw body). Set `MODEM_SECRET_KEY=test-mock-token` for local/CI (no calls to `api.modempay.com`). Amounts sent to Modem Pay are dalasis, not cents.
 
-Checkout creates a pending payment and texts an Ordify link (`WEB_APP_URL/pay/:paymentId`). The customer enters a mobile-money network and a 7-digit number on that page. Mark paid **only** via signed webhook (`charge.succeeded`), which runs inventory SALE in the same DB transaction. A timed-out charge is not sent again. Pending sessions expire after `PAYMENT_SESSION_TTL_MINUTES` (default 30) and RELEASE reserved stock.
+Checkout creates a pending payment and texts an Ordify link (`WEB_APP_URL/pay/:paymentId`). The customer enters a mobile-money network and a 9-digit number on that page. Mark paid **only** via signed webhook (`charge.succeeded`), which runs inventory SALE in the same DB transaction. A timed-out charge is not sent again. Pending sessions expire after `PAYMENT_SESSION_TTL_MINUTES` (default 30) and RELEASE reserved stock.
 
 ## Platform subscription
 

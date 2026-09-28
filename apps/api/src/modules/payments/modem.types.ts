@@ -1,5 +1,20 @@
 export const MODEM_NETWORKS = ['wave', 'afrimoney', 'qmoney', 'aps'] as const;
 
+/** Gambian mobile-money wallets are 9 digits, with no country code. */
+export const MODEM_ACCOUNT_NUMBER = /^\d{9}$/;
+
+/** Keep the 9-digit national number. Drops a pasted trunk 0 or 220 prefix. */
+export function normalizeModemAccountNumber(value: string): string {
+  let digits = value.replace(/\D/g, '');
+  if (digits.startsWith('220') && digits.length > 9) {
+    digits = digits.slice(3);
+  }
+  if (digits.startsWith('0')) {
+    digits = digits.slice(1);
+  }
+  return digits.slice(0, 9);
+}
+
 export type ModemNetwork = (typeof MODEM_NETWORKS)[number];
 
 export type ModemChargeInput = {

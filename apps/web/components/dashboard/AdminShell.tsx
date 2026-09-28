@@ -11,12 +11,10 @@ import { dashboardLinks } from '@/lib/dashboard-nav';
 
 export function AdminShell({
   businessId,
-  businessName,
   user,
   children,
 }: {
   businessId: string;
-  businessName: string;
   user: { name: string | null; email: string; avatarUrl: string | null };
   children: React.ReactNode;
 }) {
@@ -30,7 +28,7 @@ export function AdminShell({
 
   return (
     <div className={`admin-shell${mobileOpen ? ' admin-shell--nav-open' : ''}`}>
-      <Sidebar businessId={businessId} businessName={businessName} />
+      <Sidebar businessId={businessId} />
 
       {mobileOpen && (
         <button
@@ -44,15 +42,6 @@ export function AdminShell({
       <div className="admin-shell__drawer">
         <div className="admin-sidebar__brand">
           <Logo size="sidebar" className="admin-sidebar__logo" />
-        </div>
-        <div className="admin-sidebar__profile">
-          <div className="admin-sidebar__avatar" aria-hidden>
-            {businessName.slice(0, 1).toUpperCase()}
-          </div>
-          <div>
-            <p className="admin-sidebar__profile-name">{businessName}</p>
-            <p className="admin-sidebar__profile-role">Business dashboard</p>
-          </div>
         </div>
         <nav className="admin-sidebar__nav" aria-label="Business navigation">
           {dashboardLinks.map((link) => {
