@@ -1,6 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { signWaveWebhook } from '../../src/modules/payments/wave.signature';
+import { signModemWebhook } from '../../src/modules/payments/modem.signature';
 
 export async function activateSubscriptionForBusiness(
   app: INestApplication,
@@ -11,30 +11,34 @@ export async function activateSubscriptionForBusiness(
   const checkout = await request(app.getHttpServer())
     .post(`/v1/businesses/${businessId}/subscription/checkout`)
     .set('Authorization', `Bearer ${accessToken}`)
+    .send({
+      interval: 'MONTHLY',
+      network: 'wave',
+      accountNumber: '700000001',
+    })
     .expect(201);
 
   const sessionId = checkout.body.sessionId as string;
   const paymentId = checkout.body.id as string;
 
   const payload = {
-    id: `evt_sub_${paymentId}_${Date.now()}`,
-    type: 'checkout.session.completed',
-    data: {
-      id: sessionId,
-      amount: '999.00',
+    event: 'charge.succeeded',
+    payload: {
+      id: `chg_sub_${paymentId}_${Date.now()}`,
+      amount: 999,
       currency: 'GMD',
-      checkout_status: 'complete',
-      payment_status: 'succeeded',
-      client_reference: `sub:${paymentId}`,
+      payment_intent_id: sessionId,
+      metadata: { client_reference: `sub:${paymentId}` },
+      status: 'completed',
     },
   };
   const raw = Buffer.from(JSON.stringify(payload));
-  const signature = signWaveWebhook(raw, webhookSecret);
+  const signature = signModemWebhook(raw, webhookSecret);
 
   await request(app.getHttpServer())
-    .post('/v1/payments/wave/webhook')
+    .post('/v1/payments/modem/webhook')
     .set('Content-Type', 'application/json')
-    .set('Wave-Signature', signature)
+    .set('x-modem-signature', signature)
     .send(payload)
     .expect(200);
 }

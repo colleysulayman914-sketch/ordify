@@ -6,7 +6,7 @@ import { InventoryService } from '../inventory/inventory.service';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import { WhatsAppClient } from '../whatsapp/whatsapp.client';
 import { PaymentsService } from './payments.service';
-import { WaveClient } from './wave.client';
+import { ModemClient } from './modem.client';
 import { PaymentSessionStatus } from '../../generated/prisma/client';
 
 describe('PaymentsService webhook and expire hardening', () => {
@@ -40,9 +40,8 @@ describe('PaymentsService webhook and expire hardening', () => {
     releaseInTx: jest.fn(),
   };
 
-  const wave = {
-    getSession: jest.fn(),
-    expireSession: jest.fn(),
+  const modem = {
+    createDirectCharge: jest.fn(),
   };
 
   const whatsapp = { sendText: jest.fn() };
@@ -74,14 +73,14 @@ describe('PaymentsService webhook and expire hardening', () => {
         PaymentsService,
         { provide: PrismaService, useValue: prisma },
         { provide: InventoryService, useValue: inventory },
-        { provide: WaveClient, useValue: wave },
+        { provide: ModemClient, useValue: modem },
         { provide: WhatsAppClient, useValue: whatsapp },
         { provide: SubscriptionsService, useValue: subscriptions },
         {
           provide: APP_CONFIG,
           useValue: {
             PAYMENT_SESSION_TTL_MINUTES: 30,
-            WAVE_WEBHOOK_SECRET: 'secret',
+            MODEM_WEBHOOK_SECRET: 'secret',
             WHATSAPP_ACCESS_TOKEN: 'token',
           },
         },
@@ -97,14 +96,12 @@ describe('PaymentsService webhook and expire hardening', () => {
 
     await expect(
       service.handleWebhookPayload({
-        id: 'evt-1',
-        type: 'checkout.session.completed',
-        data: {
-          id: 'cos-1',
-          amount: '99.00',
+        event: 'charge.succeeded',
+        payload: {
+          id: 'evt-1',
+          amount: 99,
           currency: 'GMD',
-          checkout_status: 'complete',
-          payment_status: 'succeeded',
+          payment_intent_id: 'cos-1',
         },
       }),
     ).rejects.toBeInstanceOf(ServiceUnavailableException);
@@ -120,13 +117,11 @@ describe('PaymentsService webhook and expire hardening', () => {
 
     await expect(
       service.handleWebhookPayload({
-        id: 'evt-2',
-        type: 'checkout.session.completed',
-        data: {
-          id: 'cos-1',
+        event: 'charge.succeeded',
+        payload: {
+          id: 'evt-2',
           currency: 'GMD',
-          checkout_status: 'complete',
-          payment_status: 'succeeded',
+          payment_intent_id: 'cos-1',
         },
       }),
     ).rejects.toBeInstanceOf(ServiceUnavailableException);
@@ -151,14 +146,12 @@ describe('PaymentsService webhook and expire hardening', () => {
     );
 
     await service.handleWebhookPayload({
-      id: 'evt-3',
-      type: 'checkout.session.completed',
-      data: {
-        id: 'cos-1',
-        amount: '25.00',
+      event: 'charge.succeeded',
+      payload: {
+        id: 'evt-3',
+        amount: 25,
         currency: 'GMD',
-        checkout_status: 'complete',
-        payment_status: 'succeeded',
+        payment_intent_id: 'cos-1',
       },
     });
 
@@ -188,31 +181,21 @@ describe('PaymentsService webhook and expire hardening', () => {
     );
 
     await service.handleWebhookPayload({
-      id: 'evt-4',
-      type: 'checkout.session.completed',
-      data: {
-        id: 'cos-1',
-        amount: '25.00',
+      event: 'charge.succeeded',
+      payload: {
+        id: 'evt-4',
+        amount: 25,
         currency: 'GMD',
-        checkout_status: 'complete',
-        payment_status: 'succeeded',
+        payment_intent_id: 'cos-1',
       },
     });
 
     expect(whatsapp.sendText).toHaveBeenCalled();
   });
 
-  it('expire pre-poll marks paid when Wave session succeeded', async () => {
+  it('expires overdue payments locally without calling Modem', async () => {
     prisma.payment.findMany.mockResolvedValue([{ id: 'pay-1' }]);
     prisma.payment.findUnique.mockResolvedValue(pendingPayment);
-    wave.getSession.mockResolvedValue({
-      id: 'cos-1',
-      amount: '25.00',
-      currency: 'GMD',
-      checkout_status: 'complete',
-      payment_status: 'succeeded',
-      wave_launch_url: 'https://pay.wave.com/c/cos-1',
-    });
     prisma.$transaction.mockImplementation(
       async (fn: (tx: unknown) => Promise<void>) => {
         const tx = {
@@ -232,21 +215,13 @@ describe('PaymentsService webhook and expire hardening', () => {
 
     const count = await service.expireDuePayments();
     expect(count).toBe(1);
-    expect(wave.expireSession).not.toHaveBeenCalled();
-    expect(inventory.releaseInTx).not.toHaveBeenCalled();
+    expect(modem.createDirectCharge).not.toHaveBeenCalled();
+    expect(inventory.releaseInTx).toHaveBeenCalled();
   });
 
-  it('DB-first expire releases then calls Wave expireSession', async () => {
+  it('DB-first expire releases reserved stock', async () => {
     prisma.payment.findMany.mockResolvedValue([{ id: 'pay-1' }]);
     prisma.payment.findUnique.mockResolvedValue(pendingPayment);
-    wave.getSession.mockResolvedValue({
-      id: 'cos-1',
-      amount: '25.00',
-      currency: 'GMD',
-      checkout_status: 'open',
-      payment_status: 'pending',
-      wave_launch_url: 'https://pay.wave.com/c/cos-1',
-    });
     prisma.$transaction.mockImplementation(
       async (fn: (tx: unknown) => Promise<void>) => {
         const tx = {
@@ -267,20 +242,12 @@ describe('PaymentsService webhook and expire hardening', () => {
     const count = await service.expireDuePayments();
     expect(count).toBe(1);
     expect(inventory.releaseInTx).toHaveBeenCalled();
-    expect(wave.expireSession).toHaveBeenCalledWith('cos-1');
+    expect(modem.createDirectCharge).not.toHaveBeenCalled();
   });
 
   it('does not notify on release when claim fails', async () => {
     prisma.payment.findMany.mockResolvedValue([{ id: 'pay-1' }]);
     prisma.payment.findUnique.mockResolvedValue(pendingPayment);
-    wave.getSession.mockResolvedValue({
-      id: 'cos-1',
-      amount: '25.00',
-      currency: 'GMD',
-      checkout_status: 'open',
-      payment_status: 'pending',
-      wave_launch_url: 'https://pay.wave.com/c/cos-1',
-    });
     prisma.$transaction.mockImplementation(
       async (fn: (tx: unknown) => Promise<void>) => {
         const tx = {

@@ -6,26 +6,26 @@ import { DashboardNavIcon } from '@/components/icons/DashboardNavIcon';
 import { Logo } from '@/components/marketing/Logo';
 import { dashboardLinks } from '@/lib/dashboard-nav';
 
-export function Sidebar({ businessId, businessName }: { businessId: string; businessName: string }) {
+export type SidebarBusiness = {
+  id: string;
+  name: string;
+};
+
+export function SidebarMenu({
+  businessId,
+  businesses,
+}: {
+  businessId: string;
+  businesses: SidebarBusiness[] | null;
+}) {
   const pathname = usePathname();
   const base = `/businesses/${businessId}`;
+  const listed = [...(businesses ?? [])].sort((a, b) =>
+    a.name.localeCompare(b.name),
+  );
 
   return (
-    <aside className="admin-sidebar">
-      <div className="admin-sidebar__brand">
-        <Logo size="sidebar" className="admin-sidebar__logo" />
-      </div>
-
-      <div className="admin-sidebar__profile">
-        <div className="admin-sidebar__avatar" aria-hidden>
-          {businessName.slice(0, 1).toUpperCase()}
-        </div>
-        <div className="admin-sidebar__profile-copy">
-          <p className="admin-sidebar__profile-name">{businessName}</p>
-          <p className="admin-sidebar__profile-role">Business dashboard</p>
-        </div>
-      </div>
-
+    <>
       <nav className="admin-sidebar__nav" aria-label="Business navigation">
         {dashboardLinks.map((link) => {
           const href = link.href === '' ? base : `${base}${link.href}`;
@@ -45,6 +45,57 @@ export function Sidebar({ businessId, businessName }: { businessId: string; busi
           );
         })}
       </nav>
+      {businesses !== null ? (
+        <nav className="admin-sidebar__businesses" aria-label="All businesses">
+          <Link
+            href="/businesses/all"
+            className={`admin-sidebar__section admin-sidebar__section-link${
+              pathname === '/businesses/all'
+                ? ' admin-sidebar__section-link--active'
+                : ''
+            }`}
+          >
+            Businesses
+          </Link>
+          {listed.length === 0 ? (
+            <p className="admin-sidebar__empty">No businesses yet</p>
+          ) : (
+            listed.map((business) => (
+              <Link
+                key={business.id}
+                href={`/businesses/${business.id}`}
+                className={`admin-nav__link${
+                  pathname === `/businesses/${business.id}` ||
+                  pathname.startsWith(`/businesses/${business.id}/`)
+                    ? ' admin-nav__link--active'
+                    : ''
+                }`}
+              >
+                <span className="admin-sidebar__business-name">
+                  {business.name}
+                </span>
+              </Link>
+            ))
+          )}
+        </nav>
+      ) : null}
+    </>
+  );
+}
+
+export function Sidebar({
+  businessId,
+  businesses,
+}: {
+  businessId: string;
+  businesses: SidebarBusiness[] | null;
+}) {
+  return (
+    <aside className="admin-sidebar">
+      <div className="admin-sidebar__brand">
+        <Logo size="sidebar" className="admin-sidebar__logo" />
+      </div>
+      <SidebarMenu businessId={businessId} businesses={businesses} />
     </aside>
   );
 }

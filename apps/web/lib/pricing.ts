@@ -25,7 +25,7 @@ export const PRICING_PLANS: PricingPlan[] = [
     features: [
       'Products, categories & inventory',
       'WhatsApp AI shopping assistant',
-      'Wave checkout for customer orders',
+      'Ordify checkout for customer orders',
       'Full dashboard access during trial',
     ],
   },
@@ -39,7 +39,7 @@ export const PRICING_PLANS: PricingPlan[] = [
     features: [
       'Unlimited products & categories',
       'WhatsApp AI assistant for customers',
-      'Wave payments with webhook sync',
+      'Modem Pay with webhook sync',
       'Inventory tracking & low-stock alerts',
       'Priority email support',
     ],

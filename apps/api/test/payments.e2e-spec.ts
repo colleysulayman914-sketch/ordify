@@ -7,26 +7,27 @@ import { configureHttpEdge } from './../src/common/http';
 import { newId } from './../src/common/ids';
 import { PrismaService } from './../src/common/prisma';
 import { PaymentsService } from './../src/modules/payments/payments.service';
-import { WaveClient } from './../src/modules/payments/wave.client';
-import { signWaveWebhook } from './../src/modules/payments/wave.signature';
+import { signModemWebhook } from './../src/modules/payments/modem.signature';
 import { activateSubscriptionForBusiness } from './helpers/activate-subscription';
 
 const WEBHOOK_SECRET =
-  process.env.WAVE_WEBHOOK_SECRET ?? 'ci-wave-webhook-secret-for-tests!!';
+  process.env.MODEM_WEBHOOK_SECRET ?? 'ci-modem-webhook-secret-for-tests!!';
 
-describe('Wave payments (e2e)', () => {
+describe('Modem Pay payments (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let payments: PaymentsService;
-  let wave: WaveClient;
   let accessToken: string;
   let businessId: string;
   let productId: string;
   let customerId: string;
 
   beforeAll(async () => {
-    process.env.WAVE_API_KEY = process.env.WAVE_API_KEY ?? 'test-mock-token';
-    process.env.WAVE_WEBHOOK_SECRET = WEBHOOK_SECRET;
+    process.env.MODEM_SECRET_KEY =
+      process.env.MODEM_SECRET_KEY ?? 'test-mock-token';
+    process.env.MODEM_WEBHOOK_SECRET = WEBHOOK_SECRET;
+    process.env.WEB_APP_URL =
+      process.env.WEB_APP_URL ?? 'http://localhost:3001';
     process.env.WHATSAPP_ACCESS_TOKEN =
       process.env.WHATSAPP_ACCESS_TOKEN ?? 'test-mock-token';
 
@@ -39,7 +40,6 @@ describe('Wave payments (e2e)', () => {
     await app.init();
     prisma = app.get(PrismaService);
     payments = app.get(PaymentsService);
-    wave = app.get(WaveClient);
 
     const email = `wave-${Date.now()}@example.com`;
     const register = await request(app.getHttpServer())
@@ -116,7 +116,7 @@ describe('Wave payments (e2e)', () => {
 
   function signedWebhook(payload: Record<string, unknown>) {
     const raw = Buffer.from(JSON.stringify(payload));
-    const signature = signWaveWebhook(raw, WEBHOOK_SECRET);
+    const signature = signModemWebhook(raw, WEBHOOK_SECRET);
     return { raw, signature, payload };
   }
 
@@ -132,8 +132,8 @@ describe('Wave payments (e2e)', () => {
 
     expect(order.body.status).toBe('AWAITING_PAYMENT');
     expect(order.body.paymentStatus).toBe('PENDING');
-    expect(order.body.payment.launchUrl).toContain('pay.wave.com');
-    expect(order.body.payment.sessionId).toMatch(/^cos-mock-/);
+    expect(order.body.payment.launchUrl).toContain('/pay/');
+    expect(order.body.payment.sessionId).toBeNull();
 
     const inventory = await request(app.getHttpServer())
       .get(`/v1/businesses/${businessId}/products/${productId}/inventory`)
@@ -142,47 +142,39 @@ describe('Wave payments (e2e)', () => {
     expect(inventory.body.available).toBe(19);
     expect(inventory.body.reserved).toBe(1);
 
-    (
-      globalThis as { __waveOrder?: { id: string; sessionId: string } }
-    ).__waveOrder = {
+    (globalThis as { __modemOrder?: { id: string } }).__modemOrder = {
       id: order.body.id as string,
-      sessionId: order.body.payment.sessionId as string,
     };
   });
 
   it('webhook marks order PAID and sells reserved stock (idempotent)', async () => {
-    const stash = (
-      globalThis as {
-        __waveOrder?: { id: string; sessionId: string };
-      }
-    ).__waveOrder;
+    const stash = (globalThis as { __modemOrder?: { id: string } })
+      .__modemOrder;
     expect(stash).toBeDefined();
 
     const payload = {
-      id: `evt_e2e_${Date.now()}`,
-      type: 'checkout.session.completed',
-      data: {
-        id: stash!.sessionId,
-        amount: '25.00',
+      event: 'charge.succeeded',
+      payload: {
+        id: `chg_e2e_${Date.now()}`,
+        amount: 25,
         currency: 'GMD',
-        checkout_status: 'complete',
-        payment_status: 'succeeded',
-        client_reference: stash!.id,
+        metadata: { client_reference: stash!.id },
+        status: 'completed',
       },
     };
     const { signature } = signedWebhook(payload);
 
     await request(app.getHttpServer())
-      .post('/v1/payments/wave/webhook')
+      .post('/v1/payments/modem/webhook')
       .set('Content-Type', 'application/json')
-      .set('Wave-Signature', signature)
+      .set('x-modem-signature', signature)
       .send(payload)
       .expect(200);
 
     await request(app.getHttpServer())
-      .post('/v1/payments/wave/webhook')
+      .post('/v1/payments/modem/webhook')
       .set('Content-Type', 'application/json')
-      .set('Wave-Signature', signature)
+      .set('x-modem-signature', signature)
       .send(payload)
       .expect(200);
 
@@ -204,45 +196,40 @@ describe('Wave payments (e2e)', () => {
 
   it('rejects webhooks with invalid signatures', async () => {
     await request(app.getHttpServer())
-      .post('/v1/payments/wave/webhook')
+      .post('/v1/payments/modem/webhook')
       .set('Content-Type', 'application/json')
-      .set('Wave-Signature', 't=1,v1=nope')
+      .set('x-modem-signature', 'nope')
       .send({
-        id: newId(),
-        type: 'checkout.session.completed',
-        data: { id: 'x' },
+        event: 'charge.succeeded',
+        payload: { id: newId(), amount: 25, currency: 'GMD' },
       })
       .expect(400);
   });
 
   it('returns 503 on amount mismatch webhooks', async () => {
-    const order = await checkoutFresh(`wave-mismatch-${Date.now()}`);
-    const sessionId = order.body.payment.sessionId as string;
+    const order = await checkoutFresh(`modem-mismatch-${Date.now()}`);
 
     const payload = {
-      id: `evt_mismatch_${Date.now()}`,
-      type: 'checkout.session.completed',
-      data: {
-        id: sessionId,
-        amount: '99.00',
+      event: 'charge.succeeded',
+      payload: {
+        id: `chg_mismatch_${Date.now()}`,
+        amount: 99,
         currency: 'GMD',
-        checkout_status: 'complete',
-        payment_status: 'succeeded',
-        client_reference: order.body.id as string,
+        metadata: { client_reference: order.body.id as string },
       },
     };
     const { signature } = signedWebhook(payload);
 
     await request(app.getHttpServer())
-      .post('/v1/payments/wave/webhook')
+      .post('/v1/payments/modem/webhook')
       .set('Content-Type', 'application/json')
-      .set('Wave-Signature', signature)
+      .set('x-modem-signature', signature)
       .send(payload)
       .expect(503);
   });
 
   it('idempotent checkout replay creates payment when missing', async () => {
-    const key = `wave-replay-${Date.now()}`;
+    const key = `modem-replay-${Date.now()}`;
     const first = await checkoutFresh(key);
     const orderId = first.body.id as string;
 
@@ -256,7 +243,7 @@ describe('Wave payments (e2e)', () => {
 
     expect(replay.body.id).toBe(orderId);
     expect(replay.body.payment).not.toBeNull();
-    expect(replay.body.payment.launchUrl).toContain('pay.wave.com');
+    expect(replay.body.payment.launchUrl).toContain('/pay/');
   });
 
   it('expires overdue payments and releases reserved stock', async () => {
@@ -290,10 +277,9 @@ describe('Wave payments (e2e)', () => {
     );
   });
 
-  it('reconciles late payment after expire when Wave session succeeded', async () => {
-    const order = await checkoutFresh(`wave-late-${Date.now()}`);
+  it('reconciles a late charge.succeeded after the checkout expired', async () => {
+    const order = await checkoutFresh(`modem-late-${Date.now()}`);
     const orderId = order.body.id as string;
-    const sessionId = order.body.payment.sessionId as string;
 
     await prisma.payment.update({
       where: { orderId },
@@ -301,31 +287,22 @@ describe('Wave payments (e2e)', () => {
     });
     await payments.expireDuePayments();
 
-    wave.mockSetSessionState(sessionId, {
-      checkout_status: 'complete',
-      payment_status: 'succeeded',
-      amount: '25.00',
-      currency: 'GMD',
-    });
-
     const payload = {
-      id: `evt_late_${Date.now()}`,
-      type: 'checkout.session.completed',
-      data: {
-        id: sessionId,
-        amount: '25.00',
+      event: 'charge.succeeded',
+      payload: {
+        id: `chg_late_${Date.now()}`,
+        amount: 25,
         currency: 'GMD',
-        checkout_status: 'complete',
-        payment_status: 'succeeded',
-        client_reference: orderId,
+        metadata: { client_reference: orderId },
+        status: 'completed',
       },
     };
     const { signature } = signedWebhook(payload);
 
     await request(app.getHttpServer())
-      .post('/v1/payments/wave/webhook')
+      .post('/v1/payments/modem/webhook')
       .set('Content-Type', 'application/json')
-      .set('Wave-Signature', signature)
+      .set('x-modem-signature', signature)
       .send(payload)
       .expect(200);
 

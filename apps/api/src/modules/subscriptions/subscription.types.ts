@@ -25,8 +25,10 @@ export type SubscriptionCheckoutSummary = {
   sessionId: string | null;
   launchUrl: string | null;
   status: string;
+  chargeState: string;
   expiresAt: Date;
   amountCents: number;
   currency: string;
   billingInterval: BillingInterval;
+  confirming: boolean;
 };

@@ -7,7 +7,12 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { BillingInterval, BusinessRole } from '../../generated/prisma/client';
+import {
+  BillingInterval,
+  BusinessRole,
+  PlatformRole,
+} from '../../generated/prisma/client';
+import { CurrentUser, type AuthUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
@@ -21,7 +26,13 @@ export class SubscriptionsController {
 
   @Get()
   @Roles(BusinessRole.OWNER, BusinessRole.STAFF)
-  getStatus(@Param('businessId', ParseUUIDPipe) businessId: string) {
+  getStatus(
+    @CurrentUser() user: AuthUser,
+    @Param('businessId', ParseUUIDPipe) businessId: string,
+  ) {
+    if (user.platformRole === PlatformRole.SUPER_ADMIN) {
+      return this.subscriptions.platformAdminSummary();
+    }
     return this.subscriptions.getStatus(businessId);
   }
 
@@ -34,6 +45,8 @@ export class SubscriptionsController {
     return this.subscriptions.createCheckout(
       businessId,
       dto.interval ?? BillingInterval.MONTHLY,
+      dto.network,
+      dto.accountNumber,
     );
   }
 }

@@ -68,14 +68,21 @@ export class BusinessesService {
     return businesses.map((business) => this.withSubscriptionSummary(business));
   }
 
-  listAll() {
-    return this.prisma.business.findMany({
-      orderBy: { createdAt: 'desc' },
+  async listAll() {
+    const businesses = await this.prisma.business.findMany({
+      orderBy: { name: 'asc' },
       include: {
         subscription: true,
         _count: { select: { members: true, products: true, orders: true } },
       },
     });
+
+    return businesses.map((business) => ({
+      ...this.withSubscriptionSummary(business),
+      memberCount: business._count.members,
+      productCount: business._count.products,
+      orderCount: business._count.orders,
+    }));
   }
 
   async getById(
@@ -91,7 +98,10 @@ export class BusinessesService {
       if (business === null) {
         throw new NotFoundException('Business not found.');
       }
-      return this.withSubscriptionSummary(business);
+      return {
+        ...this.withSubscriptionSummary(business),
+        subscription: this.subscriptions.platformAdminSummary(),
+      };
     }
 
     const business = await this.prisma.business.findFirst({

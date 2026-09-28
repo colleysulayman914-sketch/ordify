@@ -65,20 +65,20 @@ Webhook: `GET|POST /v1/whatsapp/webhook` (Meta Cloud API). Set optional `WHATSAP
 
 Inbound texts create customer + conversation + message, then the AI orchestrator replies via tools (catalogue, cart, checkout, order status, human hand-off). Default `AI_PROVIDER=mock` needs no API key (keyword/commands for local + CI). The `openai` slot is reserved for a later integration PR — see `apps/api/.env.example`.
 
-## Wave payments (Phase 5)
+## Modem Pay
 
-Webhook: `POST /v1/payments/wave/webhook` (Wave Checkout). Set optional `WAVE_*` vars in `apps/api/.env`. Use `WAVE_API_KEY=test-mock-token` for local/CI (no calls to `api.wave.com`).
+Webhook: `POST /v1/payments/modem/webhook` (`x-modem-signature`, HMAC-SHA512 of the raw body). Set `MODEM_SECRET_KEY=test-mock-token` for local/CI (no calls to `api.modempay.com`). Amounts sent to Modem Pay are dalasis, not cents.
 
-Checkout creates a payment session, sets `paymentStatus=PENDING`, returns `payment.launchUrl`, and (when WhatsApp is configured) texts the customer the link. Mark paid **only** via signed webhook (`checkout.session.completed`) which runs inventory SALE in the same DB transaction. Pending sessions expire after `PAYMENT_SESSION_TTL_MINUTES` (default 30) and RELEASE reserved stock.
+Checkout creates a pending payment and texts an Ordify link (`WEB_APP_URL/pay/:paymentId`). The customer enters a mobile-money network and a 9-digit number on that page. Mark paid **only** via signed webhook (`charge.succeeded`), which runs inventory SALE in the same DB transaction. A timed-out charge is not sent again. Pending sessions expire after `PAYMENT_SESSION_TTL_MINUTES` (default 30) and RELEASE reserved stock.
 
 ## Platform subscription
 
 New businesses get a **7-day Starter trial**, then need a **999 GMD/month** Business subscription for commerce features (products, orders, cart, inventory, WhatsApp AI).
 
 - `GET /v1/businesses/:businessId/subscription` — status and billing period
-- `POST /v1/businesses/:businessId/subscription/checkout` — owner-only Wave checkout link (`{ interval: 'MONTHLY' | 'ANNUAL' }`)
+- `POST /v1/businesses/:businessId/subscription/checkout` — owner-only Ordify checkout (`interval`, `network`, `accountNumber`)
 
-Subscription payments use the same Wave webhook (`client_reference` prefix `sub:`). Configure `SUBSCRIPTION_*` vars in `apps/api/.env`.
+Subscription payments use the same Modem webhook (`metadata.client_reference` prefix `sub:`). Configure `SUBSCRIPTION_*` vars in `apps/api/.env`.
 
 ## Business web dashboard (Phase 7)
 

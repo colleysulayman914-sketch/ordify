@@ -2,9 +2,9 @@ import { SectionHeader } from '@/components/marketing/SectionHeader';
 
 const steps = [
   { title: 'Create your shop', description: 'Register, add your business, and set up products and categories in minutes.' },
-  { title: 'Activate subscription', description: 'Pay the monthly platform fee via Wave to unlock commerce and WhatsApp AI.' },
+  { title: 'Activate subscription', description: 'Pay the monthly platform fee on Ordify with Modem Pay to unlock commerce and WhatsApp AI.' },
   { title: 'Connect WhatsApp', description: 'Link your WhatsApp Business number and let the AI assistant handle customer chats.' },
-  { title: 'Sell & fulfil', description: 'Customers order in chat, pay via Wave, and you manage inventory from the dashboard.' },
+  { title: 'Sell & fulfil', description: 'Customers order in chat, pay on an Ordify checkout screen, and you manage inventory from the dashboard.' },
 ];
 
 export function ProcessSection() {

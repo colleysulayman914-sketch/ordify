@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/Button';
 const benefits = [
   'Products, categories & inventory',
   'WhatsApp AI shopping assistant',
-  'Wave checkout for customer orders',
+  'Ordify checkout for customer orders',
   'No free trial — pay to activate',
 ];
 
