@@ -21,6 +21,63 @@ export default async function BusinessHomePage({ params }: PageProps) {
     try {
       const [products, categories] = await Promise.all([
         apiFetch<ProductListResponse>(
+          `/businesses/${businessId}/products?page=1&pageSize=100`,
+        ),
+        apiFetch<Category[]>(`/businesses/${businessId}/categories`),
+      ]);
+      productCount = products.total;
+      categoryCount = categories.length;
+      lowStock = products.items.filter(
+        (product) => (product.inventory?.available ?? 0) <= product.minStock,
+      ).length;
+      soldTotal = products.items.reduce(
+        (sum, product) => sum + (product.inventory?.sold ?? 0),
+        0,
+      );
+    } catch {
+      /* subscription may still be resolving */
+    }
+  }
+
+  const tiles = [
+    {
+      href: 'products',
+      label: 'Products',
+      tone: 'cyan' as const,
+      value: productCount.toLocaleString(),
+      period: 'Catalogue',
+      delta: `${categoryCount} categories`,
+      up: true,
+    },
+    {
+      href: 'inventory',
+      label: 'Low Stock',
+      tone: 'orange' as const,
+      value: lowStock.toLocaleString(),
+      period: 'Alerts',
+      delta: 'Needs attention',
+      up: false,
+    },
+    {
+      href: 'inventory',
+      label: 'Units Sold',
+      tone: 'teal' as const,
+      value: soldTotal.toLocaleString(),
+      period: 'Lifetime',
+      delta: 'Inventory sold',
+      up: true,
+    },
+  ];
+
+  let productCount = 0;
+  let categoryCount = 0;
+  let lowStock = 0;
+  let soldTotal = 0;
+
+  if (business.subscription?.active) {
+    try {
+      const [products, categories] = await Promise.all([
+        apiFetch<ProductListResponse>(
           `/businesses/${businessId}/products?page=1&pageSize=1`,
         ),
         apiFetch<Category[]>(`/businesses/${businessId}/categories`),
