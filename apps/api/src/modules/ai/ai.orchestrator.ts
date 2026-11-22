@@ -1,10 +1,12 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
+  type BusinessCategory,
   ConversationStatus,
   MessageDirection,
 } from '../../generated/prisma/client';
 import { APP_CONFIG, type AppConfig } from '../../common/config';
 import { PrismaService } from '../../common/prisma';
+import { businessPromptContext } from '../businesses/business-categories';
 import { CommerceToolsService } from './ai.tools';
 import {
   AI_PROVIDER,
@@ -21,7 +23,16 @@ const SYSTEM_PROMPT = [
   'Use product and order ids only inside tool calls. Do not show raw ids to the customer unless they ask for one.',
   'When an order is created and a payment link (launchUrl) is returned, share that link so the customer can pay.',
   'If the customer wants a person, or you cannot help, call requestHumanSupport.',
+  'Bargaining: some products have negotiable: true. Quote the listed price and do not say it is negotiable unless the customer asks for a discount or offers a lower price. When they do, call negotiatePrice with their offer and reply with exactly what it returns: the agreed price, or the counter-offer. Never make up, lower or round a counter-offer yourself, and never say there is a minimum or lowest price. For products that are not negotiable, politely keep the listed price. Convert offers to bututs (D250 = 25000).',
 ].join('\n');
+
+/** Shared rules first, then the shop's own context (name, category). */
+export function buildSystemPrompt(
+  business: { name: string; category: BusinessCategory } | null | undefined,
+): string {
+  if (business === null || business === undefined) return SYSTEM_PROMPT;
+  return `${SYSTEM_PROMPT}\n${businessPromptContext(business)}`;
+}
 
 const HISTORY_LIMIT = 20;
 
@@ -49,6 +60,7 @@ export class AiOrchestrator {
   async handleInbound(ctx: AiTurnContext): Promise<AiOrchestratorResult> {
     const conversation = await this.prisma.conversation.findUnique({
       where: { id: ctx.conversationId },
+      include: { business: { select: { name: true, category: true } } },
     });
     if (conversation === null) {
       this.logger.warn(
@@ -104,7 +116,7 @@ export class AiOrchestrator {
 
     try {
       const turn = await this.provider.runTurn({
-        systemPrompt: SYSTEM_PROMPT,
+        systemPrompt: buildSystemPrompt(conversation.business),
         messages,
         tools: this.tools.definitions(),
         maxToolRounds: this.config.AI_MAX_TOOL_ROUNDS,

@@ -5,6 +5,7 @@ import {
   createBusiness,
   type CreateBusinessState,
 } from '@/lib/actions/businesses';
+import { BUSINESS_CATEGORY_GROUPS } from '@/lib/business-categories';
 
 const initial: CreateBusinessState = { error: null };
 
@@ -20,6 +21,26 @@ export function NewBusinessForm() {
         <div>
           <label className="label" htmlFor="name">Business name</label>
           <input className="input" id="name" name="name" required />
+        </div>
+        <div>
+          <label className="label" htmlFor="category">What kind of business is it?</label>
+          <select className="input" id="category" name="category" required defaultValue="">
+            <option value="" disabled>
+              Choose a category
+            </option>
+            {BUSINESS_CATEGORY_GROUPS.map((group) => (
+              <optgroup key={group.label} label={group.label}>
+                {group.options.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+          <p className="admin-muted whatsapp-connect__hint">
+            Helps your AI assistant talk to customers the right way.
+          </p>
         </div>
         <div>
           <label className="label" htmlFor="slug">Slug</label>

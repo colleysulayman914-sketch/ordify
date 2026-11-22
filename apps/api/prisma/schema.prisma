@@ -152,6 +152,26 @@ enum WhatsAppConnectionStatus {
   @@map("whatsapp_connection_status")
 }
 
+/// What kind of business a shop is. Product categories use the catalogue,
+/// cart and orders; service categories (salons, tailors...) will get bookings.
+enum BusinessCategory {
+  GROCERIES
+  RESTAURANT
+  FASHION
+  BEAUTY
+  ELECTRONICS
+  HOME
+  PHARMACY
+  BARBER_SALON
+  SPA_WELLNESS
+  TAILORING
+  REPAIRS
+  EVENTS_PHOTOGRAPHY
+  OTHER
+
+  @@map("business_category")
+}
+
 model User {
   id           String       @id @db.Uuid
   email        String       @unique @db.VarChar(255)
@@ -171,6 +191,7 @@ model Business {
   id                    String   @id @db.Uuid
   name                  String   @db.VarChar(255)
   slug                  String   @unique @db.VarChar(255)
+  category              BusinessCategory @default(OTHER)
   whatsappPhoneNumberId String?  @unique @map("whatsapp_phone_number_id") @db.VarChar(64)
   /// Digits only, e.g. "220".
   whatsappCountryCode   String?  @map("whatsapp_country_code") @db.VarChar(4)
@@ -190,6 +211,7 @@ model Business {
   payments      Payment[]
   conversations Conversation[]
   subscription  BusinessSubscription?
+  priceNegotiations PriceNegotiation[]
 
   @@map("businesses")
 }
@@ -231,7 +253,11 @@ model Product {
   name        String   @db.VarChar(255)
   description String?  @db.Text
   sku         String?  @db.VarChar(64)
+  /// First price: what the product is listed at.
   priceCents  Int      @map("price_cents")
+  /// Last price: the lowest the shop accepts when bargaining. Null = fixed price.
+  /// Never shown to customers.
+  minPriceCents Int?   @map("min_price_cents")
   currency    String   @default("GMD") @db.VarChar(3)
   imageUrl    String?  @map("image_url") @db.VarChar(2048)
   active      Boolean  @default(true)
@@ -244,6 +270,7 @@ model Product {
   inventory Inventory?
   cartItems CartItem[]
   orderItems OrderItem[]
+  priceNegotiations PriceNegotiation[]
 
   @@unique([businessId, sku], map: "products_business_sku_key")
   @@index([businessId, active], map: "products_business_active_idx")
@@ -293,8 +320,36 @@ model Customer {
   carts         Cart[]
   orders        Order[]
   conversations Conversation[]
+  priceNegotiations PriceNegotiation[]
 
   @@map("customers")
+}
+
+/// One customer's bargaining over one product. The current asking price only
+/// moves down in steps towards the product's last price. Deleted once an
+/// order uses the agreed price.
+model PriceNegotiation {
+  id               String   @id @db.Uuid
+  businessId       String   @map("business_id") @db.Uuid
+  customerId       String   @map("customer_id") @db.Uuid
+  productId        String   @map("product_id") @db.Uuid
+  /// Current counter-offer per unit.
+  askingPriceCents Int      @map("asking_price_cents")
+  /// Per-unit price both sides agreed on, once accepted.
+  agreedPriceCents Int?     @map("agreed_price_cents")
+  rounds           Int      @default(0)
+  /// Inbound WhatsApp message that made the last offer; a retry of the same
+  /// message gets the same answer instead of another concession.
+  lastMessageId    String?  @map("last_message_id") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  product  Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, customerId, productId], map: "price_negotiations_business_customer_product_key")
+  @@map("price_negotiations")
 }
 
 model Conversation {

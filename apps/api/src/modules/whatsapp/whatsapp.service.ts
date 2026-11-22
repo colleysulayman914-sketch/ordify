@@ -288,12 +288,15 @@ export class WhatsAppService {
       to: phone,
     };
 
-    await this.queue.add(WHATSAPP_REPLY_JOB, job);
-
-    // Deterministic path for CI/mock token — still exercises send + persistence.
+    // Deterministic path for CI/mock token: reply inline instead of queueing.
+    // Doing both ran the AI turn twice concurrently, repeating tool actions
+    // such as adding to the cart.
     if (this.config.WHATSAPP_ACCESS_TOKEN === 'test-mock-token') {
       await this.sendAiReply(job);
+      return;
     }
+
+    await this.queue.add(WHATSAPP_REPLY_JOB, job);
   }
 
   private async sendShopUnavailableReply(input: {

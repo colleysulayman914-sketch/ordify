@@ -29,6 +29,12 @@ export class UpdateProductDto {
   @Min(0)
   priceCents?: number;
 
+  /** Last price: lowest accepted when bargaining. Null makes the price fixed. */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  minPriceCents?: number | null;
+
   @IsOptional()
   @IsString()
   @MinLength(3)

@@ -5,6 +5,8 @@ import { PrismaService } from '../../common/prisma';
 import { CartService } from '../cart/cart.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { OrdersService } from '../orders/orders.service';
+import { isNegotiable } from '../products/price-negotiation';
+import { PriceNegotiationService } from '../products/price-negotiation.service';
 import { ProductsService } from '../products/products.service';
 import type {
   AiTurnContext,
@@ -26,6 +28,7 @@ export class CommerceToolsService {
     private readonly cart: CartService,
     private readonly orders: OrdersService,
     private readonly prisma: PrismaService,
+    private readonly negotiations: PriceNegotiationService,
   ) {}
 
   definitions(): ToolDefinition[] {
@@ -45,6 +48,24 @@ export class CommerceToolsService {
           type: 'object',
           properties: { productId: { type: 'string' } },
           required: ['productId'],
+        },
+      },
+      {
+        name: 'negotiatePrice',
+        description:
+          "Pass the customer's price offer for a negotiable product (negotiable: true) and get the shop's answer: accepted with the agreed per-unit price, a counter-offer, or a fixed price. Always use this instead of deciding a price yourself. An agreed price applies automatically at checkout.",
+        parameters: {
+          type: 'object',
+          properties: {
+            productId: { type: 'string' },
+            offerPriceCents: {
+              type: 'integer',
+              minimum: 1,
+              description:
+                "The customer's offer per unit in bututs (D250 = 25000).",
+            },
+          },
+          required: ['productId', 'offerPriceCents'],
         },
       },
       {
@@ -174,6 +195,8 @@ export class CommerceToolsService {
             priceCents: p.priceCents,
             currency: p.currency,
             available: p.inventory?.available ?? 0,
+            // The last price itself is never sent to the model.
+            negotiable: isNegotiable(p),
           })),
         };
       }
@@ -187,7 +210,52 @@ export class CommerceToolsService {
           priceCents: product.priceCents,
           currency: product.currency,
           available: product.inventory?.available ?? 0,
+          negotiable: isNegotiable(product),
         };
+      }
+      case 'negotiatePrice': {
+        const productId = requireString(obj, 'productId');
+        const offerCents = requirePositiveInt(obj, 'offerPriceCents');
+        const result = await this.negotiations.offer(
+          ctx.businessId,
+          ctx.customerId,
+          productId,
+          offerCents,
+          ctx.inboundMessageId,
+        );
+        const base = {
+          productId: result.productId,
+          name: result.productName,
+          currency: result.currency,
+        };
+        switch (result.outcome.kind) {
+          case 'fixed':
+            return {
+              ...base,
+              negotiable: false,
+              priceCents: result.outcome.priceCents,
+              message: 'This item has a fixed price.',
+            };
+          case 'accepted':
+            return {
+              ...base,
+              accepted: true,
+              agreedPriceCents: result.outcome.agreedPriceCents,
+              message:
+                'Deal agreed. This per-unit price is applied when the customer adds it to the cart and checks out.',
+            };
+          case 'counter':
+            return {
+              ...base,
+              accepted: false,
+              counterPriceCents: result.outcome.counterPriceCents,
+              finalOffer: result.outcome.final,
+              message: result.outcome.final
+                ? 'This is the lowest the shop can go. Say it kindly, without saying it is a minimum or floor price.'
+                : 'Offer the customer this counter-price.',
+            };
+        }
+        break;
       }
       case 'checkInventory': {
         const productId = requireString(obj, 'productId');
@@ -204,7 +272,7 @@ export class CommerceToolsService {
       }
       case 'getCart': {
         const cart = await this.cart.get(ctx.businessId, ctx.customerId);
-        return summarizeCart(cart);
+        return this.summarizeCart(cart, ctx);
       }
       case 'addToCart': {
         const productId = requireString(obj, 'productId');
@@ -214,7 +282,7 @@ export class CommerceToolsService {
           productId,
           quantity,
         });
-        return summarizeCart(cart);
+        return this.summarizeCart(cart, ctx);
       }
       case 'removeFromCart': {
         const productId = requireString(obj, 'productId');
@@ -223,7 +291,7 @@ export class CommerceToolsService {
           ctx.customerId,
           productId,
         );
-        return summarizeCart(cart);
+        return this.summarizeCart(cart, ctx);
       }
       case 'updateCartQuantity': {
         const productId = requireString(obj, 'productId');
@@ -232,7 +300,7 @@ export class CommerceToolsService {
           customerId: ctx.customerId,
           quantity,
         });
-        return summarizeCart(cart);
+        return this.summarizeCart(cart, ctx);
       }
       case 'createOrder': {
         const deliveryAddress =
@@ -300,6 +368,20 @@ export class CommerceToolsService {
     }
   }
 
+  /** Cart lines with the price this customer pays, including agreed deals. */
+  private async summarizeCart(cart: SummarizableCart, ctx: AiTurnContext) {
+    const prices = await this.negotiations.unitPrices(
+      ctx.businessId,
+      ctx.customerId,
+      cart.items.map((item) => ({
+        id: item.productId,
+        priceCents: item.product.priceCents,
+        minPriceCents: item.product.minPriceCents,
+      })),
+    );
+    return summarizeCart(cart, prices);
+  }
+
   private formatError(error: unknown): string {
     if (error instanceof HttpException) {
       const response = error.getResponse();
@@ -348,23 +430,39 @@ function requirePositiveInt(obj: Record<string, unknown>, key: string): number {
   return n;
 }
 
-function summarizeCart(cart: {
+interface SummarizableCart {
   id: string;
   items: Array<{
     quantity: number;
     productId: string;
-    product: { name: string; priceCents: number; currency: string };
+    product: {
+      name: string;
+      priceCents: number;
+      minPriceCents: number | null;
+      currency: string;
+    };
   }>;
-}) {
-  return {
-    cartId: cart.id,
-    items: cart.items.map((item) => ({
+}
+
+function summarizeCart(cart: SummarizableCart, prices: Map<string, number>) {
+  const items = cart.items.map((item) => {
+    const unitPriceCents =
+      prices.get(item.productId) ?? item.product.priceCents;
+    return {
       productId: item.productId,
       name: item.product.name,
       quantity: item.quantity,
-      priceCents: item.product.priceCents,
+      priceCents: unitPriceCents,
+      ...(unitPriceCents < item.product.priceCents
+        ? { listPriceCents: item.product.priceCents, bargained: true }
+        : {}),
       currency: item.product.currency,
-    })),
+    };
+  });
+  return {
+    cartId: cart.id,
+    items,
     itemCount: cart.items.length,
+    totalCents: items.reduce((sum, i) => sum + i.priceCents * i.quantity, 0),
   };
 }

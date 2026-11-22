@@ -116,6 +116,7 @@ describe('Smoke (e2e)', () => {
       .send({
         name: 'Smoke Shop',
         slug: `smoke-shop-${Date.now()}`,
+        category: 'GROCERIES',
         ...uniqueWhatsAppNumber(),
       })
       .expect(201);

@@ -55,6 +55,7 @@ describe('Modem Pay payments (e2e)', () => {
       .send({
         name: 'Wave Shop',
         slug: `wave-shop-${Date.now()}`,
+        category: 'GROCERIES',
         ...uniqueWhatsAppNumber(),
       })
       .expect(201);

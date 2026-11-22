@@ -54,11 +54,39 @@ describe('WhatsApp number onboarding (e2e)', () => {
     await request(app.getHttpServer())
       .post('/v1/businesses')
       .set(auth())
-      .send({ name: 'No Number Shop', slug: `no-number-${Date.now()}` })
+      .send({
+        name: 'No Number Shop',
+        slug: `no-number-${Date.now()}`,
+        category: 'GROCERIES',
+      })
       .expect(400);
   });
 
-  it('stores the number on the new shop without contacting Meta yet', async () => {
+  it('requires a valid business category when creating a shop', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/v1/businesses')
+      .set(auth())
+      .send({
+        name: 'No Category Shop',
+        slug: `no-category-${Date.now()}`,
+        ...uniqueWhatsAppNumber(),
+      })
+      .expect(400);
+    expect(JSON.stringify(res.body.message)).toContain('category');
+
+    await request(app.getHttpServer())
+      .post('/v1/businesses')
+      .set(auth())
+      .send({
+        name: 'Bad Category Shop',
+        slug: `bad-category-${Date.now()}`,
+        category: 'SPACESHIPS',
+        ...uniqueWhatsAppNumber(),
+      })
+      .expect(400);
+  });
+
+  it('stores the number and category on the new shop without contacting Meta yet', async () => {
     number = uniqueWhatsAppNumber();
     const res = await request(app.getHttpServer())
       .post('/v1/businesses')
@@ -66,13 +94,24 @@ describe('WhatsApp number onboarding (e2e)', () => {
       .send({
         name: 'Onboard Shop',
         slug: `onboard-shop-${Date.now()}`,
+        category: 'BARBER_SALON',
         whatsappCountryCode: '+220',
         whatsappPhoneNumber: number.whatsappPhoneNumber,
       })
       .expect(201);
     businessId = res.body.id as string;
+    expect(res.body.category).toBe('BARBER_SALON');
     expect(res.body.whatsappStatus).toBe('NOT_STARTED');
     expect(res.body.whatsappPhoneNumberId).toBeNull();
+  });
+
+  it('lets the owner change the category later', async () => {
+    const res = await request(app.getHttpServer())
+      .patch(`/v1/businesses/${businessId}`)
+      .set(auth())
+      .send({ category: 'SPA_WELLNESS' })
+      .expect(200);
+    expect(res.body.category).toBe('SPA_WELLNESS');
   });
 
   it('rejects a second shop with the same number', async () => {
@@ -82,6 +121,7 @@ describe('WhatsApp number onboarding (e2e)', () => {
       .send({
         name: 'Copycat Shop',
         slug: `copycat-${Date.now()}`,
+        category: 'GROCERIES',
         ...number,
       })
       .expect(409);

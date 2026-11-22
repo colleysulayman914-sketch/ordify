@@ -1612,3 +1612,20 @@ a.admin-sidebar__section-link:hover,
 .new-business__country {
   flex: 0 0 88px;
 }
+
+.business-category-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.business-category-form .input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.products-table__last-price {
+  font-size: 12px;
+  margin-top: 2px;
+}

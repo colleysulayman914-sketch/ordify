@@ -14,6 +14,7 @@ import { newId } from '../../common/ids';
 import { PrismaService } from '../../common/prisma';
 import { InventoryService } from '../inventory/inventory.service';
 import { PaymentsService } from '../payments/payments.service';
+import { effectiveUnitPrice } from '../products/price-negotiation';
 import type { PaymentLinkSummary } from '../payments/modem.types';
 import type { CheckoutDto } from './dto/checkout.dto';
 
@@ -118,103 +119,130 @@ export class OrdersService {
       throw new NotFoundException('Customer not found.');
     }
 
+    // Bargained deals, read before the serializable transaction so concurrent
+    // checkouts don't conflict on this table. Only this customer's own rows.
+    const negotiations = await this.prisma.priceNegotiation.findMany({
+      where: { businessId, customerId: dto.customerId },
+    });
+    const dealByProduct = new Map(negotiations.map((n) => [n.productId, n]));
+
     let order: CheckoutOrder;
     try {
-      order = await this.prisma.$transaction(
-        async (tx) => {
-          const locked = await tx.$queryRaw<{ id: string }[]>`
+      order = await withSerializationRetry(() =>
+        this.prisma.$transaction(
+          async (tx) => {
+            const locked = await tx.$queryRaw<{ id: string }[]>`
             SELECT id FROM carts
             WHERE business_id = ${businessId}::uuid
               AND customer_id = ${dto.customerId}::uuid
             FOR UPDATE
           `;
 
-          if (locked.length === 0) {
-            throw new BadRequestException('Cart is empty.');
-          }
+            if (locked.length === 0) {
+              throw new BadRequestException('Cart is empty.');
+            }
 
-          const cart = await tx.cart.findUnique({
-            where: { id: locked[0].id },
-            include: {
-              items: {
-                include: {
-                  product: { include: { inventory: true } },
+            const cart = await tx.cart.findUnique({
+              where: { id: locked[0].id },
+              include: {
+                items: {
+                  include: {
+                    product: { include: { inventory: true } },
+                  },
                 },
               },
-            },
-          });
+            });
 
-          if (cart === null || cart.items.length === 0) {
-            throw new BadRequestException('Cart is empty.');
-          }
+            if (cart === null || cart.items.length === 0) {
+              throw new BadRequestException('Cart is empty.');
+            }
 
-          const currencies = new Set(
-            cart.items.map((item) => item.product.currency),
-          );
-          if (currencies.size > 1) {
-            throw new BadRequestException('Cart contains mixed currencies.');
-          }
-
-          await this.inventory.assertAvailableForOrderItems(
-            businessId,
-            cart.items.map((item) => ({
-              productId: item.productId,
-              quantity: item.quantity,
-            })),
-            tx,
-          );
-
-          const subtotalCents = cart.items.reduce(
-            (sum, item) => sum + item.product.priceCents * item.quantity,
-            0,
-          );
-          const deliveryCents = 0;
-          const totalCents = subtotalCents + deliveryCents;
-          const currency = cart.items[0]?.product.currency ?? 'GMD';
-          const cartItemIds = cart.items.map((item) => item.id);
-
-          const created = await tx.order.create({
-            data: {
-              id: newId(),
-              businessId,
-              customerId: dto.customerId,
-              status: OrderStatus.AWAITING_PAYMENT,
-              paymentStatus: PaymentStatus.UNPAID,
-              subtotalCents,
-              deliveryCents,
-              totalCents,
-              currency,
-              deliveryAddress: dto.deliveryAddress,
-              idempotencyKey: dto.idempotencyKey,
-              items: {
-                create: cart.items.map((item) => ({
-                  id: newId(),
-                  productId: item.productId,
-                  productName: item.product.name,
-                  quantity: item.quantity,
-                  unitPriceCents: item.product.priceCents,
-                  lineTotalCents: item.product.priceCents * item.quantity,
-                })),
-              },
-            },
-            include: { items: true },
-          });
-
-          for (const item of cart.items) {
-            await this.inventory.reserveInTx(
-              tx,
-              item.product.inventory!.id,
-              item.quantity,
+            const currencies = new Set(
+              cart.items.map((item) => item.product.currency),
             );
-          }
+            if (currencies.size > 1) {
+              throw new BadRequestException('Cart contains mixed currencies.');
+            }
 
-          await tx.cartItem.deleteMany({
-            where: { id: { in: cartItemIds } },
-          });
+            await this.inventory.assertAvailableForOrderItems(
+              businessId,
+              cart.items.map((item) => ({
+                productId: item.productId,
+                quantity: item.quantity,
+              })),
+              tx,
+            );
 
-          return created;
-        },
-        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+            // Bargained deals replace the first price for this customer.
+            const unitPrice = (item: (typeof cart.items)[number]) =>
+              effectiveUnitPrice(
+                item.product,
+                dealByProduct.get(item.productId) ?? null,
+              );
+
+            const subtotalCents = cart.items.reduce(
+              (sum, item) => sum + unitPrice(item) * item.quantity,
+              0,
+            );
+            const deliveryCents = 0;
+            const totalCents = subtotalCents + deliveryCents;
+            const currency = cart.items[0]?.product.currency ?? 'GMD';
+            const cartItemIds = cart.items.map((item) => item.id);
+
+            const created = await tx.order.create({
+              data: {
+                id: newId(),
+                businessId,
+                customerId: dto.customerId,
+                status: OrderStatus.AWAITING_PAYMENT,
+                paymentStatus: PaymentStatus.UNPAID,
+                subtotalCents,
+                deliveryCents,
+                totalCents,
+                currency,
+                deliveryAddress: dto.deliveryAddress,
+                idempotencyKey: dto.idempotencyKey,
+                items: {
+                  create: cart.items.map((item) => ({
+                    id: newId(),
+                    productId: item.productId,
+                    productName: item.product.name,
+                    quantity: item.quantity,
+                    unitPriceCents: unitPrice(item),
+                    lineTotalCents: unitPrice(item) * item.quantity,
+                  })),
+                },
+              },
+              include: { items: true },
+            });
+
+            for (const item of cart.items) {
+              await this.inventory.reserveInTx(
+                tx,
+                item.product.inventory!.id,
+                item.quantity,
+              );
+            }
+
+            await tx.cartItem.deleteMany({
+              where: { id: { in: cartItemIds } },
+            });
+
+            // A deal is used up by the order it went into; deals on other
+            // products stay for later.
+            const usedDealIds = cart.items
+              .map((item) => dealByProduct.get(item.productId)?.id)
+              .filter((id): id is string => id !== undefined);
+            if (usedDealIds.length > 0) {
+              await tx.priceNegotiation.deleteMany({
+                where: { id: { in: usedDealIds } },
+              });
+            }
+
+            return created;
+          },
+          { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+        ),
       );
     } catch (error) {
       if (
@@ -365,5 +393,26 @@ export class OrdersService {
       items: order.items,
       payment: summary,
     };
+  }
+}
+
+const SERIALIZATION_ATTEMPTS = 3;
+
+/**
+ * Serializable transactions can be cancelled by Postgres when they overlap
+ * (P2034 / SQLSTATE 40001). Retrying is the documented way to handle it; the
+ * idempotency key still prevents duplicate orders.
+ */
+async function withSerializationRetry<T>(run: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await run();
+    } catch (error) {
+      const conflict =
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2034';
+      if (!conflict || attempt >= SERIALIZATION_ATTEMPTS) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 20 * attempt));
+    }
   }
 }

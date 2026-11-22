@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -18,6 +19,7 @@ export class ProductsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(businessId: string, dto: CreateProductDto) {
+    assertLastPrice(dto.priceCents, dto.minPriceCents ?? null);
     if (dto.sku !== undefined) {
       const existingSku = await this.prisma.product.findUnique({
         where: {
@@ -49,6 +51,7 @@ export class ProductsService {
           description: dto.description,
           sku: dto.sku,
           priceCents: dto.priceCents,
+          minPriceCents: dto.minPriceCents ?? null,
           currency: dto.currency ?? 'GMD',
           imageUrl: dto.imageUrl,
           categoryId: dto.categoryId,
@@ -168,7 +171,15 @@ export class ProductsService {
   }
 
   async update(businessId: string, productId: string, dto: UpdateProductDto) {
-    await this.get(businessId, productId);
+    const current = await this.get(businessId, productId);
+    if (dto.priceCents !== undefined || dto.minPriceCents !== undefined) {
+      assertLastPrice(
+        dto.priceCents ?? current.priceCents,
+        dto.minPriceCents !== undefined
+          ? dto.minPriceCents
+          : current.minPriceCents,
+      );
+    }
 
     if (dto.sku !== undefined && dto.sku !== null) {
       const existingSku = await this.prisma.product.findUnique({
@@ -199,6 +210,9 @@ export class ProductsService {
           : {}),
         ...(dto.sku !== undefined ? { sku: dto.sku } : {}),
         ...(dto.priceCents !== undefined ? { priceCents: dto.priceCents } : {}),
+        ...(dto.minPriceCents !== undefined
+          ? { minPriceCents: dto.minPriceCents }
+          : {}),
         ...(dto.currency !== undefined ? { currency: dto.currency } : {}),
         ...(dto.imageUrl !== undefined ? { imageUrl: dto.imageUrl } : {}),
         ...(dto.categoryId !== undefined ? { categoryId: dto.categoryId } : {}),
@@ -213,5 +227,14 @@ export class ProductsService {
     await this.get(businessId, productId);
     await this.prisma.product.delete({ where: { id: productId } });
     return { deleted: true };
+  }
+}
+
+/** The last (bargaining) price can't be above the first price. */
+function assertLastPrice(priceCents: number, minPriceCents: number | null) {
+  if (minPriceCents !== null && minPriceCents > priceCents) {
+    throw new BadRequestException(
+      'The last price cannot be higher than the first price.',
+    );
   }
 }
