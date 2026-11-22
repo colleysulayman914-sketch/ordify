@@ -4,11 +4,7 @@ import { PrismaService } from '../../common/prisma';
 import { Test } from '@nestjs/testing';
 import { AiOrchestrator } from './ai.orchestrator';
 import { CommerceToolsService } from './ai.tools';
-import {
-  AI_PROVIDER,
-  HANDED_OFF_CUSTOMER_REPLY,
-  type AiProvider,
-} from './ai.types';
+import { AI_PROVIDER, type AiProvider } from './ai.types';
 
 describe('AiOrchestrator', () => {
   const prisma = {
@@ -54,7 +50,7 @@ describe('AiOrchestrator', () => {
     orchestrator = module.get(AiOrchestrator);
   });
 
-  it('skips AI when conversation is handed off', async () => {
+  it('stays silent when staff have taken the conversation over', async () => {
     prisma.conversation.findUnique.mockResolvedValue({
       id: 'conv-1',
       businessId: 'b1',
@@ -70,7 +66,8 @@ describe('AiOrchestrator', () => {
     });
 
     expect(result.skippedAi).toBe(true);
-    expect(result.replyText).toBe(HANDED_OFF_CUSTOMER_REPLY);
+    expect(result.silent).toBe(true);
+    expect(result.replyText).toBe('');
     expect(provider.runTurn).not.toHaveBeenCalled();
   });
 

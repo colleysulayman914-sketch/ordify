@@ -1,6 +1,7 @@
 import { HttpException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { PrismaService } from '../../common/prisma';
+import { BookingsService } from '../bookings/bookings.service';
 import { CartService } from '../cart/cart.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { OrdersService } from '../orders/orders.service';
@@ -36,6 +37,13 @@ describe('CommerceToolsService', () => {
     offer: jest.fn(),
     unitPrices: jest.fn(),
   };
+  const bookings = {
+    listServices: jest.fn(),
+    availability: jest.fn(),
+    book: jest.fn(),
+    customerBookings: jest.fn(),
+    cancel: jest.fn(),
+  };
 
   const ctx: AiTurnContext = {
     businessId: 'b1',
@@ -57,6 +65,7 @@ describe('CommerceToolsService', () => {
         { provide: OrdersService, useValue: orders },
         { provide: PrismaService, useValue: prisma },
         { provide: PriceNegotiationService, useValue: negotiations },
+        { provide: BookingsService, useValue: bookings },
       ],
     }).compile();
     service = module.get(CommerceToolsService);
@@ -182,6 +191,58 @@ describe('CommerceToolsService', () => {
           bargained: true,
         },
       ],
+    });
+  });
+
+  it('books appointments for the customer in context', async () => {
+    bookings.book.mockResolvedValue({
+      id: 'bk1',
+      status: 'CONFIRMED',
+      startsAt: new Date('2026-11-25T10:30:00Z'),
+      endsAt: new Date('2026-11-25T11:00:00Z'),
+      priceCents: 30000,
+      currency: 'GMD',
+      service: { name: 'Haircut' },
+    });
+    const result = await service.execute(
+      'bookAppointment',
+      { serviceId: 's1', startsAt: '2026-11-25T10:30', note: 'skin fade' },
+      ctx,
+    );
+    expect(bookings.book).toHaveBeenCalledWith({
+      businessId: 'b1',
+      customerId: 'c1',
+      serviceId: 's1',
+      startsAt: '2026-11-25T10:30',
+      note: 'skin fade',
+    });
+    expect(result).toEqual({
+      booked: true,
+      booking: {
+        bookingId: 'bk1',
+        service: 'Haircut',
+        status: 'CONFIRMED',
+        startsAt: '2026-11-25T10:30',
+        endsAt: '2026-11-25T11:00',
+        priceCents: 30000,
+        currency: 'GMD',
+      },
+    });
+  });
+
+  it("only cancels the customer's own bookings", async () => {
+    bookings.cancel.mockResolvedValue({
+      id: 'bk1',
+      status: 'CANCELLED',
+      startsAt: new Date('2026-11-25T10:30:00Z'),
+      endsAt: new Date('2026-11-25T11:00:00Z'),
+      priceCents: 30000,
+      currency: 'GMD',
+      service: { name: 'Haircut' },
+    });
+    await service.execute('cancelBooking', { bookingId: 'bk1' }, ctx);
+    expect(bookings.cancel).toHaveBeenCalledWith('b1', 'bk1', {
+      customerId: 'c1',
     });
   });
 

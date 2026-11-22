@@ -28,7 +28,71 @@ export type Business = {
   subscription: SubscriptionSummary | null;
 };
 
-export type WhatsAppConnectionStatus = 'NOT_STARTED' | 'CODE_SENT' | 'CONNECTED';
+export type Service = {
+  id: string;
+  name: string;
+  description: string | null;
+  priceCents: number;
+  currency: string;
+  durationMinutes: number;
+  active: boolean;
+};
+
+export type BookingSettings = {
+  capacity: number;
+  hours: Array<{
+    weekday: number;
+    name: string;
+    open: boolean;
+    opensAt: string | null;
+    closesAt: string | null;
+  }>;
+};
+
+export type BookingRow = {
+  id: string;
+  startsAt: string;
+  endsAt: string;
+  status: 'CONFIRMED' | 'CANCELLED';
+  priceCents: number;
+  currency: string;
+  note: string | null;
+  service: { id: string; name: string };
+  customer: { id: string; name: string | null; phone: string };
+};
+
+export type ConversationStatus ='ACTIVE' | 'HANDED_OFF' | 'CLOSED';
+export type MessageSender = 'customer' | 'ai' | 'staff' | 'system';
+
+export type ConversationSummary = {
+  id: string;
+  status: ConversationStatus;
+  customer: { id: string; name: string | null; phone: string };
+  lastMessage: {
+    body: string | null;
+    direction: 'INBOUND' | 'OUTBOUND';
+    sender: MessageSender;
+    createdAt: string;
+  } | null;
+  lastActivityAt: string;
+};
+
+export type ConversationThread = {
+  id: string;
+  status: ConversationStatus;
+  customer: { id: string; name: string | null; phone: string };
+  canReply: boolean;
+  messages: Array<{
+    id: string;
+    direction: 'INBOUND' | 'OUTBOUND';
+    sender: MessageSender;
+    type: 'TEXT' | 'LOCATION' | 'INTERACTIVE' | 'UNKNOWN';
+    body: string | null;
+    createdAt: string;
+  }>;
+};
+
+export type WhatsAppConnectionStatus ='NOT_STARTED' | 'CODE_SENT' | 'CONNECTED';
 
 export type WhatsAppConnection = {
   countryCode: string | null;

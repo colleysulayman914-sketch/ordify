@@ -147,6 +147,11 @@ export class WhatsAppService {
       inboundMessageId: data.inboundMessageId,
     });
 
+    // Staff have the chat; the customer waits for a person instead.
+    if (aiResult.silent === true) {
+      return;
+    }
+
     if (await this.hasOutboundForInbound(data)) {
       return;
     }

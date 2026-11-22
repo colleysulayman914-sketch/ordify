@@ -396,7 +396,7 @@ export class OrdersService {
   }
 }
 
-const SERIALIZATION_ATTEMPTS = 3;
+const SERIALIZATION_ATTEMPTS = 5;
 
 /**
  * Serializable transactions can be cancelled by Postgres when they overlap
@@ -412,7 +412,9 @@ async function withSerializationRetry<T>(run: () => Promise<T>): Promise<T> {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2034';
       if (!conflict || attempt >= SERIALIZATION_ATTEMPTS) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 20 * attempt));
+      // Random spacing so colliding checkouts don't retry in lockstep.
+      const delayMs = 25 * attempt + Math.random() * 75 * attempt;
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
     }
   }
 }

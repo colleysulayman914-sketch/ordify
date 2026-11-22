@@ -54,13 +54,15 @@ export const COMMERCE_TOOL_NAMES = [
   'getOrderStatus',
   'getDeliveryStatus',
   'cancelOrder',
+  'listServices',
+  'checkAvailability',
+  'bookAppointment',
+  'getMyBookings',
+  'cancelBooking',
   'requestHumanSupport',
 ] as const;
 
 export type CommerceToolName = (typeof COMMERCE_TOOL_NAMES)[number];
-
-export const HANDED_OFF_CUSTOMER_REPLY =
-  'Got it 👋 A teammate will reply here soon. I am pausing the auto replies for now.';
 
 export const PROVIDER_UNAVAILABLE_REPLY =
   'Hmm, I am having a little trouble right now 😅 Please try again in a bit, or say human if you want someone from the team.';

@@ -1,8 +1,40 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { apiFetch } from '../api';
+import { ApiError, apiFetch } from '../api';
 import { requireActiveSubscription } from '../subscription-guard';
+
+export type UpdateProductState = { error: string | null; saved: boolean };
+
+export async function updateProduct(
+  businessId: string,
+  productId: string,
+  _prev: UpdateProductState,
+  formData: FormData,
+): Promise<UpdateProductState> {
+  await requireActiveSubscription(businessId);
+  const text = (key: string) => String(formData.get(key) ?? '').trim();
+  try {
+    await apiFetch(`/businesses/${businessId}/products/${productId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        name: text('name'),
+        description: text('description') || null,
+        sku: text('sku') || null,
+        priceCents: Math.round(Number(formData.get('priceGmd')) * 100),
+        minPriceCents: gmdToCentsOrNull(formData.get('minPriceGmd')),
+        categoryId: text('categoryId') || null,
+        active: formData.get('active') === 'on',
+        minStock: Number(formData.get('minStock') || 0),
+      }),
+    });
+  } catch (error) {
+    if (error instanceof ApiError) return { error: error.message, saved: false };
+    throw error;
+  }
+  revalidatePath(`/businesses/${businessId}/products`);
+  return { error: null, saved: true };
+}
 
 export async function createProduct(businessId: string, formData: FormData) {
   await requireActiveSubscription(businessId);

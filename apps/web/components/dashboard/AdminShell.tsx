@@ -14,11 +14,14 @@ export function AdminShell({
   businessId,
   user,
   businesses,
+  serviceBusiness = false,
   children,
 }: {
   businessId: string;
   user: { name: string | null; email: string; avatarUrl: string | null };
   businesses: SidebarBusiness[] | null;
+  /** Shows Services and Bookings in the menu. */
+  serviceBusiness?: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -30,7 +33,11 @@ export function AdminShell({
 
   return (
     <div className={`admin-shell${mobileOpen ? ' admin-shell--nav-open' : ''}`}>
-      <Sidebar businessId={businessId} businesses={businesses} />
+      <Sidebar
+        businessId={businessId}
+        businesses={businesses}
+        serviceBusiness={serviceBusiness}
+      />
 
       {mobileOpen && (
         <button
@@ -45,7 +52,11 @@ export function AdminShell({
         <div className="admin-sidebar__brand">
           <Logo size="sidebar" className="admin-sidebar__logo" />
         </div>
-        <SidebarMenu businessId={businessId} businesses={businesses} />
+        <SidebarMenu
+          businessId={businessId}
+          businesses={businesses}
+          serviceBusiness={serviceBusiness}
+        />
       </div>
 
       <div className="admin-body">

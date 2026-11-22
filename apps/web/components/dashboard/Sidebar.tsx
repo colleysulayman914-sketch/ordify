@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { DashboardNavIcon } from '@/components/icons/DashboardNavIcon';
 import { Logo } from '@/components/marketing/Logo';
-import { dashboardLinks } from '@/lib/dashboard-nav';
+import { linksFor } from '@/lib/dashboard-nav';
 
 export type SidebarBusiness = {
   id: string;
@@ -14,9 +14,11 @@ export type SidebarBusiness = {
 export function SidebarMenu({
   businessId,
   businesses,
+  serviceBusiness = false,
 }: {
   businessId: string;
   businesses: SidebarBusiness[] | null;
+  serviceBusiness?: boolean;
 }) {
   const pathname = usePathname();
   const base = `/businesses/${businessId}`;
@@ -27,7 +29,7 @@ export function SidebarMenu({
   return (
     <>
       <nav className="admin-sidebar__nav" aria-label="Business navigation">
-        {dashboardLinks.map((link) => {
+        {linksFor(serviceBusiness).map((link) => {
           const href = link.href === '' ? base : `${base}${link.href}`;
           const active =
             link.href === ''
@@ -86,16 +88,22 @@ export function SidebarMenu({
 export function Sidebar({
   businessId,
   businesses,
+  serviceBusiness = false,
 }: {
   businessId: string;
   businesses: SidebarBusiness[] | null;
+  serviceBusiness?: boolean;
 }) {
   return (
     <aside className="admin-sidebar">
       <div className="admin-sidebar__brand">
         <Logo size="sidebar" className="admin-sidebar__logo" />
       </div>
-      <SidebarMenu businessId={businessId} businesses={businesses} />
+      <SidebarMenu
+        businessId={businessId}
+        businesses={businesses}
+        serviceBusiness={serviceBusiness}
+      />
     </aside>
   );
 }

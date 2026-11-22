@@ -2,6 +2,11 @@ import { HttpException, Injectable } from '@nestjs/common';
 import { ConversationStatus } from '../../generated/prisma/client';
 import { isDomainError } from '../../common/errors';
 import { PrismaService } from '../../common/prisma';
+import { formatDateTime } from '../bookings/booking-slots';
+import {
+  BookingsService,
+  summarizeService,
+} from '../bookings/bookings.service';
 import { CartService } from '../cart/cart.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { OrdersService } from '../orders/orders.service';
@@ -29,6 +34,7 @@ export class CommerceToolsService {
     private readonly orders: OrdersService,
     private readonly prisma: PrismaService,
     private readonly negotiations: PriceNegotiationService,
+    private readonly bookings: BookingsService,
   ) {}
 
   definitions(): ToolDefinition[] {
@@ -149,6 +155,62 @@ export class CommerceToolsService {
           type: 'object',
           properties: { orderId: { type: 'string' } },
           required: ['orderId'],
+        },
+      },
+      {
+        name: 'listServices',
+        description:
+          'List the bookable services (name, price in bututs, duration in minutes) for service businesses such as barbers and salons.',
+        parameters: { type: 'object', properties: {} },
+      },
+      {
+        name: 'checkAvailability',
+        description:
+          'Get free start times (Gambia time, HH:MM) for a service on a date.',
+        parameters: {
+          type: 'object',
+          properties: {
+            serviceId: { type: 'string' },
+            date: { type: 'string', description: 'YYYY-MM-DD' },
+          },
+          required: ['serviceId', 'date'],
+        },
+      },
+      {
+        name: 'bookAppointment',
+        description:
+          'Book a service at a free start time. Only call after the customer confirmed the service, day and time. The booking is confirmed immediately.',
+        parameters: {
+          type: 'object',
+          properties: {
+            serviceId: { type: 'string' },
+            startsAt: {
+              type: 'string',
+              description:
+                'Gambia time, YYYY-MM-DDTHH:MM, e.g. 2026-11-25T10:30',
+            },
+            note: {
+              type: 'string',
+              description:
+                'Optional details from the customer, e.g. style wanted.',
+            },
+          },
+          required: ['serviceId', 'startsAt'],
+        },
+      },
+      {
+        name: 'getMyBookings',
+        description: "List the customer's upcoming bookings.",
+        parameters: { type: 'object', properties: {} },
+      },
+      {
+        name: 'cancelBooking',
+        description:
+          "Cancel one of the customer's upcoming bookings. Confirm with the customer first.",
+        parameters: {
+          type: 'object',
+          properties: { bookingId: { type: 'string' } },
+          required: ['bookingId'],
         },
       },
       {
@@ -352,6 +414,42 @@ export class CommerceToolsService {
         return UNAVAILABLE;
       case 'cancelOrder':
         return UNAVAILABLE;
+      case 'listServices': {
+        const services = await this.bookings.listServices(ctx.businessId);
+        return { services: services.map(summarizeService) };
+      }
+      case 'checkAvailability': {
+        return this.bookings.availability(
+          ctx.businessId,
+          requireString(obj, 'serviceId'),
+          requireString(obj, 'date'),
+        );
+      }
+      case 'bookAppointment': {
+        const booking = await this.bookings.book({
+          businessId: ctx.businessId,
+          customerId: ctx.customerId,
+          serviceId: requireString(obj, 'serviceId'),
+          startsAt: requireString(obj, 'startsAt'),
+          note: typeof obj.note === 'string' ? obj.note : undefined,
+        });
+        return { booked: true, booking: summarizeBooking(booking) };
+      }
+      case 'getMyBookings': {
+        const bookings = await this.bookings.customerBookings(
+          ctx.businessId,
+          ctx.customerId,
+        );
+        return { bookings: bookings.map(summarizeBooking) };
+      }
+      case 'cancelBooking': {
+        const booking = await this.bookings.cancel(
+          ctx.businessId,
+          requireString(obj, 'bookingId'),
+          { customerId: ctx.customerId },
+        );
+        return { cancelled: true, booking: summarizeBooking(booking) };
+      }
       case 'requestHumanSupport': {
         await this.prisma.conversation.update({
           where: { id: ctx.conversationId },
@@ -464,5 +562,25 @@ function summarizeCart(cart: SummarizableCart, prices: Map<string, number>) {
     items,
     itemCount: cart.items.length,
     totalCents: items.reduce((sum, i) => sum + i.priceCents * i.quantity, 0),
+  };
+}
+
+function summarizeBooking(booking: {
+  id: string;
+  status: string;
+  startsAt: Date;
+  endsAt: Date;
+  priceCents: number;
+  currency: string;
+  service: { name: string };
+}) {
+  return {
+    bookingId: booking.id,
+    service: booking.service.name,
+    status: booking.status,
+    startsAt: formatDateTime(booking.startsAt),
+    endsAt: formatDateTime(booking.endsAt),
+    priceCents: booking.priceCents,
+    currency: booking.currency,
   };
 }

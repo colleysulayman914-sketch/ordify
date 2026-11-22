@@ -7,6 +7,7 @@ import {
   verifyWhatsAppCode,
   type WhatsAppActionState,
 } from '@/lib/actions/whatsapp';
+import { keepValuesOnSubmit } from '@/lib/forms';
 import type { WhatsAppConnection } from '@/lib/types';
 
 const initial: WhatsAppActionState = { error: null };
@@ -43,7 +44,7 @@ function NumberForm({
       : '';
 
   return (
-    <form action={action} className="admin-form-grid">
+    <form onSubmit={keepValuesOnSubmit(action)} className="admin-form-grid">
       <div>
         <label className="label" htmlFor="countryCode">
           Country code
@@ -108,7 +109,10 @@ function SendCodeForm({
     initial,
   );
   return (
-    <form action={action} className="whatsapp-connect__actions">
+    <form
+      onSubmit={keepValuesOnSubmit(action)}
+      className="whatsapp-connect__actions"
+    >
       <button
         type="submit"
         name="method"
@@ -138,7 +142,10 @@ function VerifyForm({ businessId }: { businessId: string }) {
     initial,
   );
   return (
-    <form action={action} className="whatsapp-connect__verify">
+    <form
+      onSubmit={keepValuesOnSubmit(action)}
+      className="whatsapp-connect__verify"
+    >
       <label className="label" htmlFor="code">
         6-digit code
       </label>
@@ -211,8 +218,7 @@ export function WhatsAppConnectForms({
       ) : (
         <>
           <p className="admin-muted">
-            Meta will send a 6-digit code to this number to confirm it is
-            yours.
+            Meta will send a 6-digit code to this number to confirm it is yours.
           </p>
           <SendCodeForm businessId={businessId} label="send" />
         </>

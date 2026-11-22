@@ -41,3 +41,12 @@ export function businessCategoryLabel(category: string | null | undefined) {
   if (category === null || category === undefined) return '—';
   return LABELS[category] ?? category;
 }
+
+const SERVICE_CATEGORIES = new Set<string>(
+  BUSINESS_CATEGORY_GROUPS[1].options.map((option) => option.value),
+);
+
+/** Barbers, salons, tailors...: they get Services and Bookings. */
+export function isServiceCategory(category: string | null | undefined) {
+  return category !== null && category !== undefined && SERVICE_CATEGORIES.has(category);
+}
