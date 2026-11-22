@@ -39,7 +39,11 @@ async function main() {
     adapter: new PrismaPg(
       {
         connectionString,
-        options: `-c search_path="${schema}"`,
+        // Same rule as PrismaService: only for a non-default schema, because
+        // pooled connections (e.g. Neon's) reject this startup parameter.
+        ...(schema !== 'public'
+          ? { options: `-c search_path="${schema}"` }
+          : {}),
       },
       { schema },
     ),
