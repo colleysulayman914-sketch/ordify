@@ -836,3 +836,34 @@
     align-items: start;
   }
 }
+
+/* Legal pages (privacy policy) */
+.mk-legal__head {
+  padding-top: 1.25rem;
+  padding-bottom: 1.25rem;
+}
+
+.mk-legal {
+  max-width: 46rem;
+  padding-top: 2rem;
+  padding-bottom: 4.5rem;
+  line-height: 1.6;
+}
+
+.mk-legal__meta {
+  margin: 0.75rem 0 2rem;
+  color: var(--muted-ink);
+  font-size: 0.9375rem;
+}
+
+.mk-legal .mk-h3 {
+  margin-top: 2.25rem;
+}
+
+.mk-legal ul {
+  padding-left: 1.25rem;
+}
+
+.mk-legal li + li {
+  margin-top: 0.5rem;
+}
