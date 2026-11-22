@@ -113,6 +113,22 @@ export const envSchema = z
       .default(60),
 
     SENTRY_DSN: optionalWith(z.url()),
+
+    // Keep-alive: free hosting (Render) sleeps after ~15 idle minutes. While
+    // awake, the API pings its own public URL so it never goes idle.
+    // Render sets RENDER_EXTERNAL_URL automatically; KEEP_ALIVE_URL overrides
+    // the full URL to ping. Set KEEP_ALIVE_ENABLED=false to turn it off.
+    RENDER_EXTERNAL_URL: optionalWith(z.url()),
+    KEEP_ALIVE_URL: optionalWith(z.url()),
+    KEEP_ALIVE_ENABLED: optionalWith(
+      z.enum(['true', 'false']).transform((value) => value === 'true'),
+    ),
+    KEEP_ALIVE_INTERVAL_MINUTES: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(60)
+      .default(14),
   })
   .superRefine((env, ctx) => {
     if (env.REDIS_URL !== undefined) return;
