@@ -20,6 +20,12 @@ export interface AddPhoneNumberInput {
   verifiedName: string;
 }
 
+export interface AddedPhoneNumber {
+  phoneNumberId: string;
+  /** The number was already in the WABA and its ownership code confirmed. */
+  alreadyVerified: boolean;
+}
+
 export interface PhoneNumberInfo {
   displayPhoneNumber?: string;
   verifiedName?: string;
@@ -57,19 +63,24 @@ export class WhatsAppOnboardingClient {
     return this.config.WHATSAPP_ACCESS_TOKEN === MOCK_ACCESS_TOKEN;
   }
 
-  async addPhoneNumber(
-    input: AddPhoneNumberInput,
-  ): Promise<{ phoneNumberId: string }> {
+  /**
+   * Adds the number to the WABA, or reuses it when it is already there (for
+   * example added by hand in WhatsApp Manager). Meta rejects adding it twice.
+   */
+  async addPhoneNumber(input: AddPhoneNumberInput): Promise<AddedPhoneNumber> {
     if (this.isMock()) {
       return {
         phoneNumberId: `mock-${input.countryCode}${input.nationalNumber}`,
+        alreadyVerified: false,
       };
     }
-    const wabaId = this.config.WHATSAPP_BUSINESS_ACCOUNT_ID;
-    if (wabaId === undefined) {
-      throw new ServiceUnavailableException(
-        'WHATSAPP_BUSINESS_ACCOUNT_ID is not configured.',
-      );
+    const wabaId = this.wabaId();
+    const existing = await this.findPhoneNumber(
+      wabaId,
+      `${input.countryCode}${input.nationalNumber}`,
+    );
+    if (existing !== undefined) {
+      return existing;
     }
     const result = await this.request<{ id?: string }>(
       'POST',
@@ -85,7 +96,52 @@ export class WhatsAppOnboardingClient {
         'WhatsApp did not return a phone number id.',
       );
     }
-    return { phoneNumberId: result.id };
+    return { phoneNumberId: result.id, alreadyVerified: false };
+  }
+
+  /**
+   * Subscribes this Meta app to the WABA's webhooks. Without it Meta never
+   * delivers inbound messages for the WABA's numbers. Safe to repeat.
+   */
+  async subscribeApp(): Promise<void> {
+    if (this.isMock()) return;
+    await this.request('POST', `${this.wabaId()}/subscribed_apps`);
+  }
+
+  private async findPhoneNumber(
+    wabaId: string,
+    fullNumber: string,
+  ): Promise<AddedPhoneNumber | undefined> {
+    const result = await this.request<{
+      data?: Array<{
+        id?: string;
+        display_phone_number?: string;
+        code_verification_status?: string;
+      }>;
+    }>(
+      'GET',
+      `${wabaId}/phone_numbers?fields=id,display_phone_number,code_verification_status&limit=100`,
+    );
+    const match = (result.data ?? []).find(
+      (row) =>
+        row.id !== undefined &&
+        (row.display_phone_number ?? '').replace(/\D/g, '') === fullNumber,
+    );
+    if (match?.id === undefined) return undefined;
+    return {
+      phoneNumberId: match.id,
+      alreadyVerified: match.code_verification_status === 'VERIFIED',
+    };
+  }
+
+  private wabaId(): string {
+    const wabaId = this.config.WHATSAPP_BUSINESS_ACCOUNT_ID;
+    if (wabaId === undefined) {
+      throw new ServiceUnavailableException(
+        'WHATSAPP_BUSINESS_ACCOUNT_ID is not configured.',
+      );
+    }
+    return wabaId;
   }
 
   async requestCode(phoneNumberId: string, method: CodeMethod): Promise<void> {
