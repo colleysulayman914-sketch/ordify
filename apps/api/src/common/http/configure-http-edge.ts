@@ -12,6 +12,16 @@ export function configureHttpEdge(
   app: INestApplication,
   config: AppConfig,
 ): void {
+  // Behind Render's proxy, read the real client IP from X-Forwarded-For so
+  // rate limiting is per customer, not per proxy.
+  if (config.TRUST_PROXY === true) {
+    (
+      app.getHttpAdapter().getInstance() as {
+        set: (k: string, v: unknown) => void;
+      }
+    ).set('trust proxy', 1);
+  }
+
   app.use(correlationIdMiddleware);
   app.use(helmet());
 

@@ -28,7 +28,11 @@ export class PrismaService
       adapter: new PrismaPg(
         {
           connectionString,
-          options: `-c search_path="${schema}"`,
+          // Only set search_path for a non-default schema: connection poolers
+          // such as Neon's (PgBouncer) reject this startup parameter.
+          ...(schema !== 'public'
+            ? { options: `-c search_path="${schema}"` }
+            : {}),
         },
         { schema },
       ),

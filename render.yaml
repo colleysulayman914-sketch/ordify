@@ -1,0 +1,103 @@
+# Render Blueprint for the Ordify API (apps/api) and its Redis.
+#
+# Database: Neon (not Render). Paste Neon's connection strings into
+# DATABASE_URL (pooled) and DIRECT_URL (direct) when Render asks.
+# Step-by-step guide: docs/deploy-render-neon.md
+#
+# Frankfurt is the closest Render region to The Gambia; put the Neon project in
+# AWS Europe Central (Frankfurt) too so API ↔ database calls stay fast.
+
+services:
+  - type: web
+    name: ordify-api
+    runtime: node
+    region: frankfurt
+    # Free instances sleep after ~15 minutes idle; the first WhatsApp message
+    # then waits for a cold start, and the background job worker stops.
+    # Use starter (or higher) for real customers.
+    plan: starter
+    buildCommand: >-
+      corepack enable &&
+      pnpm install --frozen-lockfile --prod=false &&
+      pnpm --filter commerce_api build
+    # Migrations run on every start (fast no-op when up to date). On paid
+    # plans you can move them to a preDeployCommand instead.
+    startCommand: >-
+      pnpm --filter commerce_api db:migrate:deploy &&
+      pnpm --filter commerce_api start:prod
+    healthCheckPath: /v1/health
+    # Don't redeploy the API when only the web app changes.
+    buildFilter:
+      paths:
+        - apps/api/**
+        - package.json
+        - pnpm-lock.yaml
+        - pnpm-workspace.yaml
+        - render.yaml
+    envVars:
+      - key: NODE_VERSION
+        value: 22.14.0
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "true"
+      - key: LOG_LEVEL
+        value: info
+
+      # Neon (pooled for the app, direct for migrations)
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+
+      # Redis for the job queue, from the Key Value service below
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: ordify-redis
+          property: connectionString
+
+      # Auth
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+
+      # The dashboard on Vercel
+      - key: CORS_ORIGINS
+        value: https://web-gamma-nine-bzkkt7qhre.vercel.app
+      - key: WEB_APP_URL
+        value: https://web-gamma-nine-bzkkt7qhre.vercel.app
+
+      # AI assistant (Claude)
+      - key: AI_PROVIDER
+        value: anthropic
+      - key: ANTHROPIC_API_KEY
+        sync: false
+
+      # Modem Pay
+      - key: MODEM_SECRET_KEY
+        sync: false
+      - key: MODEM_WEBHOOK_SECRET
+        sync: false
+
+      # WhatsApp Cloud API (fill in after the Meta setup)
+      - key: WHATSAPP_VERIFY_TOKEN
+        generateValue: true
+      - key: WHATSAPP_APP_SECRET
+        sync: false
+      - key: WHATSAPP_ACCESS_TOKEN
+        sync: false
+      - key: WHATSAPP_BUSINESS_ACCOUNT_ID
+        sync: false
+      - key: WHATSAPP_TWO_STEP_PIN
+        sync: false
+
+  - type: keyvalue
+    name: ordify-redis
+    region: frankfurt
+    plan: free
+    # BullMQ needs Redis to never evict job data.
+    maxmemoryPolicy: noeviction
+    # Only reachable from services in this Render account.
+    ipAllowList: []
