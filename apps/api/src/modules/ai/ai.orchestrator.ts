@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
+  type Business,
   type BusinessCategory,
   ConversationStatus,
   MessageDirection,
@@ -7,6 +8,7 @@ import {
 import { APP_CONFIG, type AppConfig } from '../../common/config';
 import { PrismaService } from '../../common/prisma';
 import { businessPromptContext } from '../businesses/business-categories';
+import { profilePromptLines } from '../businesses/business-profile';
 import { CommerceToolsService } from './ai.tools';
 import {
   AI_PROVIDER,
@@ -25,12 +27,36 @@ const SYSTEM_PROMPT = [
   'Bargaining: some products have negotiable: true. Quote the listed price and do not say it is negotiable unless the customer asks for a discount or offers a lower price. When they do, call negotiatePrice with their offer and reply with exactly what it returns: the agreed price, or the counter-offer. Never make up, lower or round a counter-offer yourself, and never say there is a minimum or lowest price. For products that are not negotiable, politely keep the listed price. Convert offers to bututs (D250 = 25000).',
 ].join('\n');
 
-/** Shared rules first, then the shop's own context (name, category). */
+type PromptBusiness = {
+  name: string;
+  category: BusinessCategory;
+} & Partial<
+  Pick<
+    Business,
+    | 'description'
+    | 'address'
+    | 'landmark'
+    | 'deliveryInfo'
+    | 'acceptedPayments'
+    | 'policies'
+    | 'languages'
+    | 'faqs'
+  >
+>;
+
+/**
+ * Shared rules first, then the shop's own context: name and category, then
+ * the profile the owner filled in (location, delivery, payments, FAQs...).
+ */
 export function buildSystemPrompt(
-  business: { name: string; category: BusinessCategory } | null | undefined,
+  business: PromptBusiness | null | undefined,
 ): string {
   if (business === null || business === undefined) return SYSTEM_PROMPT;
-  return `${SYSTEM_PROMPT}\n${businessPromptContext(business)}`;
+  return [
+    SYSTEM_PROMPT,
+    businessPromptContext(business),
+    ...profilePromptLines(business),
+  ].join('\n');
 }
 
 const HISTORY_LIMIT = 20;

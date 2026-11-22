@@ -1949,3 +1949,90 @@ a.admin-sidebar__section-link:hover,
     display: none;
   }
 }
+
+/* Shop profile */
+.shop-profile {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.shop-profile__intro {
+  margin-bottom: 1.25rem;
+}
+
+.shop-profile__intro p {
+  margin: 0 0 0.75rem;
+  max-width: 60ch;
+}
+
+.shop-profile__progress {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+  max-width: 320px;
+}
+
+.shop-profile__progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--admin-accent);
+}
+
+.shop-profile__fields {
+  display: grid;
+  gap: 1rem;
+}
+
+.shop-profile__pair {
+  display: grid;
+  gap: 1rem;
+}
+
+@media (min-width: 640px) {
+  .shop-profile__pair {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.shop-profile__choices {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem 1.25rem;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+}
+
+.shop-profile__choices legend,
+.shop-profile__faqs legend {
+  margin-bottom: 0.5rem;
+}
+
+.shop-profile__faqs {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.shop-profile__faq {
+  display: grid;
+  gap: 0.5rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.shop-profile__remove,
+.shop-profile__add {
+  justify-self: start;
+}
+
+.shop-profile__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}

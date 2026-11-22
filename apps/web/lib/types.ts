@@ -23,9 +23,40 @@ export type Business = {
   /** Formatted for display, e.g. "+220 765 4321". */
   whatsappPhoneNumber: string | null;
   whatsappStatus: WhatsAppConnectionStatus;
+  profile: BusinessProfile;
   createdAt: string;
   updatedAt: string;
   subscription: SubscriptionSummary | null;
+};
+
+export type AcceptedPayment =
+  | 'PAYMENT_LINK'
+  | 'CASH_ON_DELIVERY'
+  | 'MOBILE_MONEY'
+  | 'BANK_TRANSFER';
+
+export type ShopLanguage =
+  | 'ENGLISH'
+  | 'WOLOF'
+  | 'MANDINKA'
+  | 'FULA'
+  | 'JOLA'
+  | 'SERAHULE'
+  | 'FRENCH'
+  | 'ARABIC';
+
+export type BusinessFaq = { question: string; answer: string };
+
+/** What the owner tells the AI assistant about the shop. */
+export type BusinessProfile = {
+  description: string | null;
+  address: string | null;
+  landmark: string | null;
+  deliveryInfo: string | null;
+  acceptedPayments: AcceptedPayment[];
+  policies: string | null;
+  languages: ShopLanguage[];
+  faqs: BusinessFaq[];
 };
 
 export type Service = {

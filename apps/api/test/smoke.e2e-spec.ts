@@ -132,6 +132,54 @@ describe('Smoke (e2e)', () => {
     );
   });
 
+  it('saves the shop profile and returns it with the business', async () => {
+    await request(app.getHttpServer())
+      .patch(`/v1/businesses/${businessId}`)
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({
+        description: '  Fresh fish daily  ',
+        address: 'Kairaba Avenue, Serrekunda',
+        landmark: '',
+        acceptedPayments: ['CASH_ON_DELIVERY', 'PAYMENT_LINK'],
+        languages: ['WOLOF'],
+        faqs: [{ question: 'Open on Sunday?', answer: 'Yes, 10 to 4.' }],
+      })
+      .expect(200);
+
+    const res = await request(app.getHttpServer())
+      .get(`/v1/businesses/${businessId}`)
+      .set('Authorization', `Bearer ${accessToken}`)
+      .expect(200);
+    expect(res.body.profile).toEqual({
+      description: 'Fresh fish daily',
+      address: 'Kairaba Avenue, Serrekunda',
+      landmark: null,
+      deliveryInfo: null,
+      acceptedPayments: ['CASH_ON_DELIVERY', 'PAYMENT_LINK'],
+      policies: null,
+      languages: ['WOLOF'],
+      faqs: [{ question: 'Open on Sunday?', answer: 'Yes, 10 to 4.' }],
+    });
+  });
+
+  it('rejects unknown payment options and too many FAQs', async () => {
+    await request(app.getHttpServer())
+      .patch(`/v1/businesses/${businessId}`)
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({ acceptedPayments: ['BITCOIN'] })
+      .expect(400);
+    await request(app.getHttpServer())
+      .patch(`/v1/businesses/${businessId}`)
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({
+        faqs: Array.from({ length: 11 }, (_, i) => ({
+          question: `Q${i}`,
+          answer: 'A',
+        })),
+      })
+      .expect(400);
+  });
+
   it('creates a product with stock', async () => {
     const res = await request(app.getHttpServer())
       .post(`/v1/businesses/${businessId}/products`)
