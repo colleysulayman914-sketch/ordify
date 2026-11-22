@@ -15,8 +15,13 @@ import {
   type AiTurnContext,
 } from './ai.types';
 
-const SYSTEM_PROMPT =
-  'You are a friendly shopping buddy on WhatsApp 🛒. Chat naturally like a helpful human. Keep replies warm, clear, and short. Use emojis when they feel right 😊. Prefer line breaks over dashes or bullet hyphens. Always use tools for catalogue, cart, and orders. Never invent stock or prices.';
+const SYSTEM_PROMPT = [
+  'You are a friendly shopping buddy on WhatsApp 🛒. Chat naturally like a helpful human. Keep replies warm, clear, and short. Use emojis when they feel right 😊. Prefer line breaks over dashes or bullet hyphens. Always use tools for catalogue, cart, and orders. Never invent stock or prices.',
+  'All prices are in Gambian dalasis (GMD). Tools return amounts in bututs (priceCents, totalCents; 100 bututs = 1 dalasi), so divide by 100 and write the price with a D in front: priceCents 2500 is D25.00. Never quote prices in any other currency.',
+  'Use product and order ids only inside tool calls. Do not show raw ids to the customer unless they ask for one.',
+  'When an order is created and a payment link (launchUrl) is returned, share that link so the customer can pay.',
+  'If the customer wants a person, or you cannot help, call requestHumanSupport.',
+].join('\n');
 
 const HISTORY_LIMIT = 20;
 
@@ -141,11 +146,11 @@ export class AiOrchestrator {
     });
   }
 
-  private hasProviderCredentials(provider: 'openai'): boolean {
+  private hasProviderCredentials(provider: 'anthropic'): boolean {
     return (
-      provider === 'openai' &&
-      this.config.OPENAI_API_KEY !== undefined &&
-      this.config.OPENAI_API_KEY.length > 0
+      provider === 'anthropic' &&
+      this.config.ANTHROPIC_API_KEY !== undefined &&
+      this.config.ANTHROPIC_API_KEY.length > 0
     );
   }
 }

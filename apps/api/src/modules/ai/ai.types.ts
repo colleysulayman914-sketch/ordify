@@ -1,6 +1,6 @@
 export const AI_PROVIDER = Symbol('AI_PROVIDER');
 
-export type AiProviderName = 'mock' | 'openai';
+export type AiProviderName = 'mock' | 'anthropic';
 
 export type AiMessageRole = 'user' | 'assistant' | 'tool' | 'system';
 
