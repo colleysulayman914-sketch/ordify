@@ -1,0 +1,770 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   Ordify dashboard theme
+   Same palette as the site: paper, river ink, Ordify red for primary actions
+   only. Thin borders instead of shadows, sentence case, one radius per level
+   (10px controls, 14px panels). Loaded after admin.css so it wins over the
+   template styles at equal specificity.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.admin-shell {
+  --admin-bg: var(--paper);
+  --admin-sidebar: var(--ink);
+  --admin-sidebar-hover: rgba(255, 255, 255, 0.07);
+  --admin-sidebar-text: rgba(255, 255, 255, 0.68);
+  --admin-accent: var(--brand-red);
+  --admin-text: var(--ink);
+  --admin-muted: var(--muted-ink);
+  --admin-panel-title: var(--ink);
+  --admin-font: var(--font-onest), system-ui, sans-serif;
+  --admin-font-alt: var(--font-onest), system-ui, sans-serif;
+
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* ─── Sidebar ────────────────────────────────────────────────────────────── */
+
+.admin-sidebar__brand {
+  min-height: 68px;
+  padding: 14px 22px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.admin-sidebar__logo .logo-image {
+  height: 34px !important;
+}
+
+.admin-sidebar__nav {
+  gap: 2px;
+  padding: 14px 12px 0;
+}
+
+.admin-nav__link {
+  position: relative;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 22px;
+}
+
+.admin-nav__link:hover {
+  background: var(--admin-sidebar-hover);
+  color: #fff;
+}
+
+.admin-nav__link--active {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+/* The one red mark in the sidebar: where you are. */
+.admin-nav__link--active::before {
+  content: '';
+  position: absolute;
+  top: 9px;
+  bottom: 9px;
+  left: -12px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--brand-red);
+}
+
+.admin-nav__icon {
+  width: 18px;
+  height: 18px;
+  opacity: 0.85;
+}
+
+.admin-sidebar__section {
+  margin: 16px 12px 4px;
+  padding: 14px 12px 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* ─── Top bar ────────────────────────────────────────────────────────────── */
+
+.admin-topbar {
+  min-height: 64px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.admin-topbar__right {
+  margin-left: auto;
+}
+
+.admin-topbar__menu {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.admin-topbar__user-btn {
+  border-radius: var(--radius-control);
+}
+
+.admin-topbar__user-btn:hover {
+  background: var(--paper);
+}
+
+.admin-topbar__avatar {
+  background: var(--ink);
+  color: #fff;
+}
+
+.admin-topbar__user-name {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.admin-topbar__dropdown {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 16px 32px -16px rgba(16, 37, 43, 0.3);
+}
+
+/* ─── Page heading ───────────────────────────────────────────────────────── */
+
+.admin-page-head {
+  background: transparent;
+}
+
+.admin-page-head__inner {
+  padding: 24px 16px 4px;
+}
+
+.admin-page-head__title {
+  color: var(--ink);
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-transform: none;
+}
+
+.admin-breadcrumb {
+  margin-top: 6px;
+  color: var(--muted-ink);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.admin-breadcrumb a {
+  color: var(--ink-soft);
+  font-weight: 500;
+}
+
+.admin-breadcrumb a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.admin-breadcrumb__sep {
+  color: var(--line-strong);
+}
+
+.admin-main {
+  padding: 20px 16px 40px;
+}
+
+/* ─── Panels ─────────────────────────────────────────────────────────────── */
+
+.admin-panel {
+  margin-bottom: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  box-shadow: none;
+}
+
+.admin-panel__head {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-panel__title,
+.products-listing .admin-panel__title {
+  color: var(--ink);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.admin-muted {
+  color: var(--muted-ink);
+}
+
+/* ─── Overview figures ───────────────────────────────────────────────────── */
+
+.admin-stat-grid {
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.admin-stat-card {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  box-shadow: none;
+  transition: border-color 0.15s ease;
+}
+
+.admin-stat-card:hover {
+  border-color: var(--ink);
+  box-shadow: none;
+}
+
+.admin-stat-card__label {
+  margin: 0;
+  color: var(--muted-ink);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.admin-stat-card__value {
+  margin: 0;
+  color: var(--ink);
+  font-size: 2.1rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-stat-card__note {
+  color: var(--muted-ink);
+  font-size: 13.5px;
+}
+
+.admin-stat-card--attention .admin-stat-card__note {
+  color: var(--brand-red-hover);
+  font-weight: 600;
+}
+
+/* ─── Summaries, lists, badges, alerts ───────────────────────────────────── */
+
+.admin-panels-grid {
+  gap: 20px;
+}
+
+.admin-panels-grid .admin-panel {
+  margin-bottom: 0;
+}
+
+.admin-summary__label {
+  color: var(--muted-ink);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.admin-summary__value {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.admin-summary__value a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+}
+
+.admin-list__row,
+.admin-list__item {
+  border-color: var(--line);
+}
+
+.admin-list__item:hover {
+  background: var(--paper);
+}
+
+.admin-task {
+  display: grid !important;
+  gap: 2px;
+  justify-content: stretch;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.admin-task .admin-list__title {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.admin-task__note {
+  color: var(--muted-ink);
+  font-size: 13.5px;
+}
+
+.admin-badge {
+  border-radius: 999px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.admin-badge--success {
+  background: var(--chat);
+  color: var(--chat-ink);
+}
+
+.admin-alert {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: inset 3px 0 0 var(--ink);
+}
+
+.admin-alert--warn {
+  border-color: #f2c9c7;
+  background: #fff7f6;
+  box-shadow: inset 3px 0 0 var(--brand-red);
+}
+
+.admin-alert a {
+  color: var(--ink);
+}
+
+/* ─── Tables ─────────────────────────────────────────────────────────────── */
+
+.admin-table,
+.products-table {
+  border: 0;
+  border-collapse: collapse;
+}
+
+.admin-table th,
+.products-table th {
+  border-left: 0;
+  border-right: 0;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--muted-ink);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.admin-table td,
+.products-table td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  vertical-align: middle;
+}
+
+.products-table tbody tr:nth-child(odd),
+.products-table tbody tr:nth-child(even) {
+  background: transparent;
+}
+
+.products-table tbody tr:hover {
+  background: #f8faf9;
+}
+
+.products-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.products-table__id {
+  color: var(--muted-ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.products-table__name {
+  font-weight: 600;
+}
+
+.products-table__thumb {
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink-soft);
+}
+
+.products-table__empty {
+  padding: 40px 16px;
+  color: var(--muted-ink);
+  text-align: center;
+}
+
+.products-status {
+  min-width: 0;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.products-status--approved {
+  background: var(--chat);
+  color: var(--chat-ink);
+}
+
+.products-status--draft {
+  border: 1px solid var(--line-strong);
+  background: var(--paper);
+  color: var(--muted-ink);
+}
+
+.products-table__action {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.products-table__action:hover {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+/* ─── Products page header and toolbar ───────────────────────────────────── */
+
+.products-header-stats {
+  gap: 28px;
+}
+
+.products-stat {
+  gap: 0;
+}
+
+.products-stat__label {
+  color: var(--muted-ink);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.products-stat__value,
+.products-stat__value--teal,
+.products-stat__value--orange {
+  color: var(--ink);
+  font-size: 1.375rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.products-toolbar {
+  margin-bottom: 20px;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.products-toolbar__title {
+  color: var(--ink);
+  font-size: 1.125rem;
+  font-weight: 600;
+  text-transform: none;
+}
+
+.products-toolbar__meta,
+.products-listing__count {
+  color: var(--muted-ink);
+  font-size: 14px;
+}
+
+.products-toolbar__field {
+  min-height: 2.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 14.5px;
+}
+
+.products-toolbar__field:focus {
+  border-color: var(--ink);
+  box-shadow: var(--focus-ring);
+  outline: none;
+}
+
+.products-toolbar__search-btn {
+  min-height: 2.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.products-toolbar__search-btn:hover {
+  border-color: var(--ink);
+  background: var(--surface);
+}
+
+/* The template's own primary button now matches .btn-primary. */
+.products-toolbar__add {
+  min-height: 2.75rem;
+  padding: 0 1.15rem;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--brand-red);
+  color: #fff;
+  font-family: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  box-shadow: none;
+}
+
+.products-toolbar__add:hover {
+  background: var(--brand-red-hover);
+  transform: none;
+  box-shadow: none;
+}
+
+.products-listing__head {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.products-pagination__page {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+}
+
+.products-pagination__page:hover {
+  border-color: var(--ink);
+  background: var(--surface);
+}
+
+.products-pagination__page--active {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+
+/* ─── Forms and buttons: the shared site styles ──────────────────────────── */
+
+.admin-shell .label {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.admin-shell .input {
+  border-radius: var(--radius-control);
+}
+
+/* `select` always matches :read-only, so leave it out. */
+.admin-shell .input--readonly,
+.admin-shell .input:read-only:not(select) {
+  background: var(--paper);
+  color: var(--muted-ink);
+}
+
+.admin-shell select.input:read-only {
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.admin-shell .btn-primary,
+.admin-shell .btn-outline {
+  border-radius: var(--radius-control);
+}
+
+.admin-shell .btn-primary {
+  border-color: transparent;
+  background-color: var(--brand-red);
+}
+
+.admin-shell .btn-primary:hover {
+  border-color: transparent;
+  background-color: var(--brand-red-hover);
+  box-shadow: none;
+}
+
+.admin-shell .btn-outline {
+  border-color: var(--line-strong);
+  background-color: var(--surface);
+  color: var(--ink);
+}
+
+.admin-shell .btn-outline:hover {
+  border-color: var(--ink);
+  background-color: var(--surface);
+  color: var(--ink);
+}
+
+.admin-modal__actions .btn-outline {
+  text-transform: none;
+}
+
+.profile-avatar-field__preview {
+  background: var(--ink);
+}
+
+/* ─── Dialogs ────────────────────────────────────────────────────────────── */
+
+.admin-modal__backdrop {
+  background: rgba(16, 37, 43, 0.45);
+}
+
+.admin-modal__dialog {
+  border: 0;
+  border-radius: 16px;
+  box-shadow: 0 30px 60px -20px rgba(16, 37, 43, 0.45);
+}
+
+.admin-modal__head {
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-modal__title {
+  color: var(--ink);
+  font-size: 1.125rem;
+  font-weight: 600;
+  text-transform: none;
+}
+
+.admin-modal__close {
+  border-radius: 8px;
+  color: var(--muted-ink);
+}
+
+.admin-modal__close:hover {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.admin-modal__error,
+.whatsapp-connect__error {
+  color: var(--brand-red-hover);
+}
+
+/* ─── Inbox and bookings ─────────────────────────────────────────────────── */
+
+.inbox-badge,
+.inbox-tag {
+  background: var(--accent-soft);
+  color: var(--brand-red-hover);
+}
+
+.inbox-list__item {
+  border-bottom-color: var(--line);
+}
+
+.inbox-list__item:hover {
+  background: var(--paper);
+}
+
+.inbox-list__item--active {
+  background: #fff7f6;
+  box-shadow: inset 3px 0 0 var(--brand-red);
+}
+
+.inbox-thread__messages {
+  background: var(--paper);
+}
+
+.inbox-msg {
+  border: 1px solid var(--line);
+}
+
+.inbox-msg--ai,
+.inbox-msg--system {
+  border-color: transparent;
+  background: var(--chat);
+  color: var(--chat-ink);
+}
+
+.inbox-msg--staff {
+  border-color: transparent;
+  background: var(--ink);
+  color: #fff;
+}
+
+.inbox-msg--staff .inbox-msg__meta {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.inbox-reply,
+.inbox-thread__closed {
+  border-top-color: var(--line);
+}
+
+.booking-day__title {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  text-transform: none;
+}
+
+.booking-item,
+.service-row {
+  border-bottom-color: var(--line);
+}
+
+/* ─── Desktop ────────────────────────────────────────────────────────────── */
+
+@media (min-width: 768px) {
+  .admin-sidebar {
+    width: 248px;
+  }
+
+  .admin-body {
+    margin-left: 248px;
+  }
+
+  .admin-topbar {
+    padding: 0 28px;
+  }
+
+  .admin-page-head__inner {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding: 32px 28px 4px;
+  }
+
+  .admin-main {
+    padding: 24px 28px 48px;
+  }
+
+  .admin-stat-grid {
+    gap: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-shell * {
+    transition: none !important;
+  }
+}

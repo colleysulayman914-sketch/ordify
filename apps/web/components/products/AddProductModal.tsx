@@ -51,7 +51,7 @@ export function AddProductModal({ businessId, categories }: Props) {
         className="products-toolbar__add"
         onClick={() => setOpen(true)}
       >
-        Add Product
+        Add product
       </button>
 
       {open && (
@@ -70,7 +70,7 @@ export function AddProductModal({ businessId, categories }: Props) {
           >
             <div className="admin-modal__head">
               <h2 id={titleId} className="admin-modal__title">
-                Add Product
+                Add product
               </h2>
               <button
                 type="button"
@@ -200,7 +200,7 @@ export function AddProductModal({ businessId, categories }: Props) {
                   Cancel
                 </button>
                 <button type="submit" className="products-toolbar__add" disabled={pending}>
-                  {pending ? 'Saving…' : 'Add Product'}
+                  {pending ? 'Saving…' : 'Add product'}
                 </button>
               </div>
             </form>

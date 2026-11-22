@@ -72,33 +72,9 @@ export function DashboardHeader({
               <span />
             </button>
           )}
-          <form className="admin-topbar__search" onSubmit={(e) => e.preventDefault()}>
-            <input type="search" placeholder="Search Something..." aria-label="Search" />
-            <button type="submit" aria-label="Search">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-                <circle cx="11" cy="11" r="7" />
-                <path d="M20 20l-3.5-3.5" strokeLinecap="round" />
-              </svg>
-            </button>
-          </form>
         </div>
 
         <div className="admin-topbar__right">
-          <button type="button" className="admin-topbar__icon-btn" aria-label="Notifications">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
-              <path d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2c0 .5-.2 1-.6 1.4L4 17h5" strokeLinecap="round" strokeLinejoin="round" />
-              <path d="M9.5 17a2.5 2.5 0 005 0" strokeLinecap="round" />
-            </svg>
-            <span className="admin-topbar__badge">7</span>
-          </button>
-          <button type="button" className="admin-topbar__icon-btn" aria-label="Messages">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
-              <path d="M4 6h16v12H4z" strokeLinejoin="round" />
-              <path d="M4 7l8 6 8-6" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            <span className="admin-topbar__badge">4</span>
-          </button>
-
           <div className="admin-topbar__user" ref={menuRef}>
             <button
               type="button"
@@ -130,7 +106,7 @@ export function DashboardHeader({
                     setProfileOpen(true);
                   }}
                 >
-                  Edit Profile
+                  Edit profile
                 </button>
                 <button
                   type="button"

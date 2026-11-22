@@ -52,7 +52,7 @@ export function ProfileEditDialog({
       >
         <div className="admin-modal__head">
           <h2 id={titleId} className="admin-modal__title">
-            Edit Profile
+            Edit profile
           </h2>
           <button
             type="button"

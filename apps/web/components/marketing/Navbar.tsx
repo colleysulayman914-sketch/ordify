@@ -1,12 +1,12 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Button } from '@/components/ui/Button';
 import { Logo } from '@/components/marketing/Logo';
 
 const navLinks = [
-  { href: '#features', label: 'Features' },
-  { href: '#how-it-works', label: 'How it works' },
+  { href: '#what-it-does', label: 'What it does' },
+  { href: '#setup', label: 'Setup' },
   { href: '#pricing', label: 'Pricing' },
 ];
 
@@ -20,70 +20,62 @@ export function Navbar() {
     };
   }, [menuOpen]);
 
-  function closeMenu() {
-    setMenuOpen(false);
-  }
+  const close = () => setMenuOpen(false);
 
   return (
-    <header className="header-float">
-      <div className="header-pill">
+    <header className="mk-nav">
+      <div className="mk-wrap mk-nav__row">
         <Logo />
-        <nav className="header-nav-desktop" aria-label="Main">
+        <nav className="mk-nav__links" aria-label="Main">
           {navLinks.map((link) => (
-            <a key={link.href} href={link.href} className="header-nav-link">
+            <a key={link.href} href={link.href} className="mk-nav__link">
               {link.label}
             </a>
           ))}
         </nav>
-        <div className="header-actions-desktop">
-          <Button href="/register" variant="outline">
-            Get started
-          </Button>
-          <Button href="/login">Sign in</Button>
+        <div className="mk-nav__actions">
+          <Link href="/login" className="mk-nav__link">
+            Sign in
+          </Link>
+          <Link href="/register" className="btn-primary">
+            Start free trial
+          </Link>
         </div>
         <button
           type="button"
-          className="menu-toggle"
+          className="mk-nav__toggle"
           aria-expanded={menuOpen}
           aria-controls="mobile-menu"
           aria-label={menuOpen ? 'Close menu' : 'Open menu'}
           onClick={() => setMenuOpen((open) => !open)}
         >
-          <span className={`menu-toggle__bar${menuOpen ? ' menu-toggle__bar--open' : ''}`} />
-          <span className={`menu-toggle__bar${menuOpen ? ' menu-toggle__bar--open' : ''}`} />
-          <span className={`menu-toggle__bar${menuOpen ? ' menu-toggle__bar--open' : ''}`} />
+          <span />
+          <span />
         </button>
       </div>
 
       <div
         id="mobile-menu"
-        className={`mobile-menu${menuOpen ? ' mobile-menu--open' : ''}`}
-        aria-hidden={!menuOpen}
+        className="mk-menu"
+        data-open={menuOpen ? 'true' : 'false'}
+        hidden={!menuOpen}
       >
-        <nav className="mobile-menu__nav" aria-label="Mobile">
+        <nav className="mk-menu__links" aria-label="Mobile">
           {navLinks.map((link) => (
-            <a key={link.href} href={link.href} className="mobile-menu__link" onClick={closeMenu}>
+            <a key={link.href} href={link.href} className="mk-menu__link" onClick={close}>
               {link.label}
             </a>
           ))}
         </nav>
-        <div className="mobile-menu__actions">
-          <Button href="/register" className="btn-block" onClick={closeMenu}>
-            Get started
-          </Button>
-          <Button href="/login" variant="outline" className="btn-block" onClick={closeMenu}>
+        <div className="mk-menu__actions">
+          <Link href="/register" className="btn-primary btn-block" onClick={close}>
+            Start free trial
+          </Link>
+          <Link href="/login" className="btn-outline btn-block" onClick={close}>
             Sign in
-          </Button>
+          </Link>
         </div>
       </div>
-      {menuOpen && (
-        <button
-          type="button"
-          className="mobile-menu__backdrop"
-          aria-label="Close menu"
-          onClick={closeMenu}
-        />
-      )}
     </header>
   );
 }

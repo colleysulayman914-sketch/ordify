@@ -39,40 +39,31 @@ export default async function BusinessHomePage({ params }: PageProps) {
     {
       href: 'products',
       label: 'Products',
-      tone: 'cyan' as const,
       value: productCount.toLocaleString(),
-      period: 'Catalogue',
-      delta: `${categoryCount} categories`,
-      up: true,
+      note: `In ${categoryCount} ${categoryCount === 1 ? 'category' : 'categories'}`,
+      attention: false,
     },
     {
       href: 'inventory',
-      label: 'Low Stock',
-      tone: 'orange' as const,
+      label: 'Running low',
       value: lowStock.toLocaleString(),
-      period: 'Alerts',
-      delta: 'Needs attention',
-      up: false,
+      note: lowStock === 0 ? 'Nothing needs restocking' : 'Below their stock alert',
+      attention: lowStock > 0,
     },
     {
       href: 'inventory',
-      label: 'Units Sold',
-      tone: 'teal' as const,
+      label: 'Units sold',
       value: soldTotal.toLocaleString(),
-      period: 'Lifetime',
-      delta: 'Inventory sold',
-      up: true,
+      note: 'Since you opened',
+      attention: false,
     },
   ];
 
   return (
     <div>
       <PageHeader
-        title="Dashboard"
-        crumbs={[
-          { label: 'Dashboard', href: `/businesses/${businessId}` },
-          { label: business.name },
-        ]}
+        title={business.name}
+        crumbs={[{ label: 'Overview' }]}
       />
 
       <div className="admin-main">
@@ -83,23 +74,11 @@ export default async function BusinessHomePage({ params }: PageProps) {
             <Link
               key={`${tile.href}-${tile.label}`}
               href={`/businesses/${businessId}/${tile.href}`}
-              className={`admin-stat-card admin-stat-card--${tile.tone}`}
+              className={`admin-stat-card${tile.attention ? ' admin-stat-card--attention' : ''}`}
             >
-              <div className="admin-stat-card__chart">
-                <span className={`admin-stat-card__delta${tile.up ? '' : ' admin-stat-card__delta--down'}`}>
-                  {tile.delta}
-                </span>
-                <div className="admin-stat-card__bars" aria-hidden>
-                  {[40, 65, 45, 80, 55, 70, 48, 88].map((h, i) => (
-                    <span key={i} style={{ height: `${h}%` }} />
-                  ))}
-                </div>
-              </div>
-              <div className="admin-stat-card__body">
-                <p className="admin-stat-card__period">{tile.period}</p>
-                <h3 className="admin-stat-card__label">{tile.label}</h3>
-                <p className="admin-stat-card__value">{tile.value}</p>
-              </div>
+              <span className="admin-stat-card__label">{tile.label}</span>
+              <span className="admin-stat-card__value">{tile.value}</span>
+              <span className="admin-stat-card__note">{tile.note}</span>
             </Link>
           ))}
         </div>
@@ -107,7 +86,7 @@ export default async function BusinessHomePage({ params }: PageProps) {
         <div className="admin-panels-grid">
           <div className="admin-panel">
             <div className="admin-panel__head">
-              <h2 className="admin-panel__title">Business Summary</h2>
+              <h2 className="admin-panel__title">Your shop</h2>
             </div>
             <div className="admin-panel__body admin-summary">
               <div>
@@ -115,7 +94,7 @@ export default async function BusinessHomePage({ params }: PageProps) {
                 <p className="admin-summary__value">{business.name}</p>
               </div>
               <div>
-                <p className="admin-summary__label">Slug</p>
+                <p className="admin-summary__label">Shop address</p>
                 <p className="admin-summary__value">{business.slug}</p>
               </div>
               <div>
@@ -154,22 +133,38 @@ export default async function BusinessHomePage({ params }: PageProps) {
 
           <div className="admin-panel">
             <div className="admin-panel__head">
-              <h2 className="admin-panel__title">Quick Links</h2>
+              <h2 className="admin-panel__title">Common tasks</h2>
             </div>
             <ul className="admin-list">
               {[
-                { href: 'products', label: 'Manage products' },
-                { href: 'categories', label: 'Manage categories' },
-                { href: 'inventory', label: 'Adjust inventory' },
-                { href: 'subscription', label: 'Subscription & billing' },
+                {
+                  href: 'inbox',
+                  label: 'Reply to customers',
+                  note: 'Chats that need a person come first',
+                },
+                {
+                  href: 'products',
+                  label: 'Add or edit products',
+                  note: 'Prices, last prices and photos',
+                },
+                {
+                  href: 'inventory',
+                  label: 'Update stock',
+                  note: 'So Ordify never sells what you don’t have',
+                },
+                {
+                  href: 'subscription',
+                  label: 'Plan and billing',
+                  note: 'Your trial and payments',
+                },
               ].map((item) => (
                 <li key={item.href}>
                   <Link
                     href={`/businesses/${businessId}/${item.href}`}
-                    className="admin-list__item"
+                    className="admin-list__item admin-task"
                   >
                     <span className="admin-list__title">{item.label}</span>
-                    <span className="admin-list__meta">Open →</span>
+                    <span className="admin-task__note">{item.note}</span>
                   </Link>
                 </li>
               ))}
