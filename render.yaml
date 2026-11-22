@@ -10,21 +10,17 @@
 services:
   - type: web
     name: ordify-api
-    runtime: node
+    # Built from apps/api/Dockerfile with the repo root as the build context.
+    # The image runs pending migrations (when DIRECT_URL is set) and then
+    # `node dist/main.js`.
+    runtime: docker
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
     region: frankfurt
     # Free instances sleep after ~15 minutes idle; the first WhatsApp message
     # then waits for a cold start, and the background job worker stops.
     # Use starter (or higher) for real customers.
     plan: starter
-    buildCommand: >-
-      corepack enable &&
-      pnpm install --frozen-lockfile --prod=false &&
-      pnpm --filter commerce_api build
-    # Migrations run on every start (fast no-op when up to date). On paid
-    # plans you can move them to a preDeployCommand instead.
-    startCommand: >-
-      pnpm --filter commerce_api db:migrate:deploy &&
-      pnpm --filter commerce_api start:prod
     healthCheckPath: /v1/health
     # Don't redeploy the API when only the web app changes.
     buildFilter:
@@ -33,10 +29,9 @@ services:
         - package.json
         - pnpm-lock.yaml
         - pnpm-workspace.yaml
+        - .dockerignore
         - render.yaml
     envVars:
-      - key: NODE_VERSION
-        value: 22.14.0
       - key: NODE_ENV
         value: production
       - key: TRUST_PROXY

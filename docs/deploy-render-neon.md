@@ -45,6 +45,22 @@ Meta WhatsApp webhooks ──HTTPS──▶ Render web service /v1/whatsapp/webh
    banner shows the database host and Redis host it connected to.
 6. When it's live, open `https://<your-service>.onrender.com/v1/health`. It should return 200.
 
+### Already created the web service by hand?
+
+Use these settings (Render → the service → **Settings**):
+
+| Setting | Value |
+|---|---|
+| Language / Runtime | **Docker** |
+| Root Directory | *(empty)* |
+| Dockerfile Path | `./apps/api/Dockerfile` |
+| Docker Build Context Directory | `.` |
+| Docker Command | *(empty: the Dockerfile's command runs migrations, then the app)* |
+| Health Check Path | `/v1/health` |
+
+The image starts with `node dist/main.js`. Don't use `pnpm start` / `nest start` on a server:
+it recompiles TypeScript at boot and runs out of memory on small instances.
+
 > Plan: the blueprint uses **Starter** for the API. The free plan works for trying it out,
 > but it sleeps after ~15 minutes idle: the first WhatsApp message then waits for the
 > service to wake, and background jobs (AI replies, payment expiry) pause. Check Render's
