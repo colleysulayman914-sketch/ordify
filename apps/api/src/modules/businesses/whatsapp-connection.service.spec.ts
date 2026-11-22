@@ -1,0 +1,195 @@
+import { BadRequestException, ConflictException } from '@nestjs/common';
+import {
+  Prisma,
+  WhatsAppConnectionStatus,
+  type Business,
+} from '../../generated/prisma/client';
+import type { PrismaService } from '../../common/prisma';
+import type { WhatsAppOnboardingClient } from '../whatsapp/whatsapp-onboarding.client';
+import { WhatsAppConnectionService } from './whatsapp-connection.service';
+
+function makeBusiness(overrides: Partial<Business> = {}): Business {
+  return {
+    id: 'b1',
+    name: 'Fatou Shop',
+    slug: 'fatou-shop',
+    whatsappPhoneNumberId: null,
+    whatsappCountryCode: '220',
+    whatsappPhoneNumber: '2207654321',
+    whatsappStatus: WhatsAppConnectionStatus.NOT_STARTED,
+    whatsappDisplayName: null,
+    whatsappConnectedAt: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    ...overrides,
+  } as Business;
+}
+
+function setup(initial: Business) {
+  let row = initial;
+  const prisma = {
+    business: {
+      findUnique: jest.fn(async () => row),
+      update: jest.fn(async ({ data }: { data: Partial<Business> }) => {
+        row = { ...row, ...data };
+        return row;
+      }),
+    },
+  };
+  const onboarding = {
+    addPhoneNumber: jest.fn().mockResolvedValue({ phoneNumberId: 'pn-1' }),
+    requestCode: jest.fn().mockResolvedValue(undefined),
+    verifyCode: jest.fn().mockResolvedValue(undefined),
+    register: jest.fn().mockResolvedValue(undefined),
+    getPhoneNumber: jest
+      .fn()
+      .mockResolvedValue({ nameStatus: 'PENDING_REVIEW' }),
+  };
+  const service = new WhatsAppConnectionService(
+    prisma as unknown as PrismaService,
+    onboarding as unknown as WhatsAppOnboardingClient,
+  );
+  return { service, prisma, onboarding, current: () => row };
+}
+
+describe('WhatsAppConnectionService', () => {
+  it('adds the number, sends a code, then verifies and registers it', async () => {
+    const { service, onboarding, current } = setup(makeBusiness());
+
+    const sent = await service.requestCode('b1', 'SMS');
+    expect(onboarding.addPhoneNumber).toHaveBeenCalledWith({
+      countryCode: '220',
+      nationalNumber: '7654321',
+      verifiedName: 'Fatou Shop',
+    });
+    expect(onboarding.requestCode).toHaveBeenCalledWith('pn-1', 'SMS');
+    expect(sent.status).toBe(WhatsAppConnectionStatus.CODE_SENT);
+
+    const connected = await service.verifyCode('b1', '123456');
+    expect(onboarding.verifyCode).toHaveBeenCalledWith('pn-1', '123456');
+    expect(onboarding.register).toHaveBeenCalledWith('pn-1');
+    expect(connected.status).toBe(WhatsAppConnectionStatus.CONNECTED);
+    expect(current().whatsappConnectedAt).toBeInstanceOf(Date);
+  });
+
+  it('does not add the number to Meta twice when resending a code', async () => {
+    const { service, onboarding } = setup(
+      makeBusiness({
+        whatsappPhoneNumberId: 'pn-1',
+        whatsappStatus: WhatsAppConnectionStatus.CODE_SENT,
+      }),
+    );
+    await service.requestCode('b1', 'VOICE');
+    expect(onboarding.addPhoneNumber).not.toHaveBeenCalled();
+    expect(onboarding.requestCode).toHaveBeenCalledWith('pn-1', 'VOICE');
+  });
+
+  it('keeps CODE_SENT when the code is wrong', async () => {
+    const { service, onboarding, current } = setup(
+      makeBusiness({
+        whatsappPhoneNumberId: 'pn-1',
+        whatsappStatus: WhatsAppConnectionStatus.CODE_SENT,
+      }),
+    );
+    onboarding.verifyCode.mockRejectedValue(
+      new BadRequestException('That code is not correct.'),
+    );
+    onboarding.getPhoneNumber.mockResolvedValue({
+      codeVerificationStatus: 'NOT_VERIFIED',
+    });
+
+    await expect(service.verifyCode('b1', '000000')).rejects.toThrow(
+      'not correct',
+    );
+    expect(onboarding.register).not.toHaveBeenCalled();
+    expect(current().whatsappStatus).toBe(WhatsAppConnectionStatus.CODE_SENT);
+  });
+
+  it('retries register when Meta already verified the number', async () => {
+    const { service, onboarding } = setup(
+      makeBusiness({
+        whatsappPhoneNumberId: 'pn-1',
+        whatsappStatus: WhatsAppConnectionStatus.CODE_SENT,
+      }),
+    );
+    onboarding.verifyCode.mockRejectedValue(new BadRequestException('used'));
+    onboarding.getPhoneNumber.mockResolvedValue({
+      codeVerificationStatus: 'VERIFIED',
+    });
+
+    const result = await service.verifyCode('b1', '123456');
+    expect(onboarding.register).toHaveBeenCalledWith('pn-1');
+    expect(result.status).toBe(WhatsAppConnectionStatus.CONNECTED);
+  });
+
+  it('refuses to verify before a code was sent', async () => {
+    const { service } = setup(makeBusiness());
+    await expect(service.verifyCode('b1', '123456')).rejects.toThrow(
+      BadRequestException,
+    );
+  });
+
+  it('resets progress when the number changes', async () => {
+    const { service, current } = setup(
+      makeBusiness({
+        whatsappPhoneNumberId: 'pn-1',
+        whatsappStatus: WhatsAppConnectionStatus.CODE_SENT,
+      }),
+    );
+    const view = await service.setNumber('b1', {
+      countryCode: '+220',
+      phoneNumber: '300 0000',
+    });
+    expect(view.phoneNumber).toBe('2203000000');
+    expect(current().whatsappPhoneNumberId).toBeNull();
+    expect(current().whatsappStatus).toBe(WhatsAppConnectionStatus.NOT_STARTED);
+  });
+
+  it('blocks changing the number once connected', async () => {
+    const { service } = setup(
+      makeBusiness({ whatsappStatus: WhatsAppConnectionStatus.CONNECTED }),
+    );
+    await expect(
+      service.setNumber('b1', { countryCode: '220', phoneNumber: '3000000' }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('returns 409 when another shop already has the number', async () => {
+    const { service, prisma } = setup(makeBusiness());
+    prisma.business.update.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError('Unique constraint', {
+        code: 'P2002',
+        clientVersion: 'test',
+      }),
+    );
+    await expect(
+      service.setNumber('b1', { countryCode: '220', phoneNumber: '3000000' }),
+    ).rejects.toThrow(ConflictException);
+  });
+
+  it('includes the Meta name review status once connected', async () => {
+    const { service } = setup(
+      makeBusiness({
+        whatsappPhoneNumberId: 'pn-1',
+        whatsappStatus: WhatsAppConnectionStatus.CONNECTED,
+      }),
+    );
+    await expect(service.get('b1')).resolves.toMatchObject({
+      nameStatus: 'PENDING_REVIEW',
+      formattedPhoneNumber: '+220 765 4321',
+    });
+  });
+
+  it('still returns stored fields when Meta is unreachable', async () => {
+    const { service, onboarding } = setup(
+      makeBusiness({
+        whatsappPhoneNumberId: 'pn-1',
+        whatsappStatus: WhatsAppConnectionStatus.CONNECTED,
+      }),
+    );
+    onboarding.getPhoneNumber.mockRejectedValue(new Error('down'));
+    const view = await service.get('b1');
+    expect(view.status).toBe(WhatsAppConnectionStatus.CONNECTED);
+    expect(view.nameStatus).toBeUndefined();
+  });
+});

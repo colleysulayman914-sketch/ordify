@@ -143,6 +143,15 @@ enum MessageType {
   @@map("message_type")
 }
 
+/// Onboarding state of a shop's WhatsApp number in Ordify's WhatsApp Business Account.
+enum WhatsAppConnectionStatus {
+  NOT_STARTED
+  CODE_SENT
+  CONNECTED
+
+  @@map("whatsapp_connection_status")
+}
+
 model User {
   id           String       @id @db.Uuid
   email        String       @unique @db.VarChar(255)
@@ -163,6 +172,13 @@ model Business {
   name                  String   @db.VarChar(255)
   slug                  String   @unique @db.VarChar(255)
   whatsappPhoneNumberId String?  @unique @map("whatsapp_phone_number_id") @db.VarChar(64)
+  /// Digits only, e.g. "220".
+  whatsappCountryCode   String?  @map("whatsapp_country_code") @db.VarChar(4)
+  /// Full number as digits including the country code, e.g. "2207654321".
+  whatsappPhoneNumber   String?  @unique @map("whatsapp_phone_number") @db.VarChar(20)
+  whatsappStatus        WhatsAppConnectionStatus @default(NOT_STARTED) @map("whatsapp_status")
+  whatsappDisplayName   String?  @map("whatsapp_display_name") @db.VarChar(255)
+  whatsappConnectedAt   DateTime? @map("whatsapp_connected_at") @db.Timestamptz(6)
   createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 

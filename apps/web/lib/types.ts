@@ -19,9 +19,27 @@ export type Business = {
   name: string;
   slug: string;
   whatsappPhoneNumberId: string | null;
+  /** Formatted for display, e.g. "+220 765 4321". */
+  whatsappPhoneNumber: string | null;
+  whatsappStatus: WhatsAppConnectionStatus;
   createdAt: string;
   updatedAt: string;
   subscription: SubscriptionSummary | null;
+};
+
+export type WhatsAppConnectionStatus = 'NOT_STARTED' | 'CODE_SENT' | 'CONNECTED';
+
+export type WhatsAppConnection = {
+  countryCode: string | null;
+  /** Digits including the country code, e.g. "2207654321". */
+  phoneNumber: string | null;
+  formattedPhoneNumber: string | null;
+  displayName: string | null;
+  status: WhatsAppConnectionStatus;
+  phoneNumberId: string | null;
+  connectedAt: string | null;
+  /** Meta display-name review status, e.g. PENDING_REVIEW or APPROVED. */
+  nameStatus?: string;
 };
 
 export type UserMe = {

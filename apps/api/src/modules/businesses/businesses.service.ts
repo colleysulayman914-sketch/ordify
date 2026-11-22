@@ -7,14 +7,18 @@ import {
   BillingInterval,
   BusinessRole,
   PlatformRole,
+  Prisma,
   SubscriptionPlanTier,
   SubscriptionStatus,
+  type WhatsAppConnectionStatus,
 } from '../../generated/prisma/client';
 import { newId } from '../../common/ids';
 import { PrismaService } from '../../common/prisma';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import type { CreateBusinessDto } from './dto/create-business.dto';
 import type { UpdateBusinessDto } from './dto/update-business.dto';
+import { NUMBER_TAKEN_MESSAGE } from './whatsapp-connection.service';
+import { formatWhatsAppPhone, parseWhatsAppPhone } from './whatsapp-phone';
 
 @Injectable()
 export class BusinessesService {
@@ -31,26 +35,54 @@ export class BusinessesService {
       throw new ConflictException('Business slug is already taken.');
     }
 
-    const business = await this.prisma.$transaction(async (tx) => {
-      const created = await tx.business.create({
-        data: {
-          id: newId(),
-          name: dto.name,
-          slug: dto.slug,
-        },
-      });
-
-      await tx.businessMember.create({
-        data: {
-          id: newId(),
-          businessId: created.id,
-          userId,
-          role: BusinessRole.OWNER,
-        },
-      });
-
-      return created;
+    // Stored only; the code is sent from the WhatsApp page so typos can be fixed first.
+    const phone = parseWhatsAppPhone(
+      dto.whatsappCountryCode,
+      dto.whatsappPhoneNumber,
+    );
+    const numberTaken = await this.prisma.business.findUnique({
+      where: { whatsappPhoneNumber: phone.fullNumber },
     });
+    if (numberTaken !== null) {
+      throw new ConflictException(NUMBER_TAKEN_MESSAGE);
+    }
+
+    let business;
+    try {
+      business = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.business.create({
+          data: {
+            id: newId(),
+            name: dto.name,
+            slug: dto.slug,
+            whatsappCountryCode: phone.countryCode,
+            whatsappPhoneNumber: phone.fullNumber,
+          },
+        });
+
+        await tx.businessMember.create({
+          data: {
+            id: newId(),
+            businessId: created.id,
+            userId,
+            role: BusinessRole.OWNER,
+          },
+        });
+
+        return created;
+      });
+    } catch (error) {
+      // Lost a race with another signup using the same slug or number.
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException(
+          'That shop slug or WhatsApp number is already in use.',
+        );
+      }
+      throw error;
+    }
 
     await this.subscriptions.createPendingForBusiness(business.id);
 
@@ -133,6 +165,9 @@ export class BusinessesService {
     name: string;
     slug: string;
     whatsappPhoneNumberId: string | null;
+    whatsappCountryCode: string | null;
+    whatsappPhoneNumber: string | null;
+    whatsappStatus: WhatsAppConnectionStatus;
     createdAt: Date;
     updatedAt: Date;
     subscription: {
@@ -153,6 +188,11 @@ export class BusinessesService {
       name: business.name,
       slug: business.slug,
       whatsappPhoneNumberId: business.whatsappPhoneNumberId,
+      whatsappPhoneNumber: formatWhatsAppPhone(
+        business.whatsappCountryCode,
+        business.whatsappPhoneNumber,
+      ),
+      whatsappStatus: business.whatsappStatus,
       createdAt: business.createdAt,
       updatedAt: business.updatedAt,
       subscription: sub === null ? null : this.subscriptions.summarize(sub),
