@@ -37,7 +37,10 @@ function setup(initial: Business) {
     },
   };
   const onboarding = {
-    addPhoneNumber: jest.fn().mockResolvedValue({ phoneNumberId: 'pn-1' }),
+    addPhoneNumber: jest
+      .fn()
+      .mockResolvedValue({ phoneNumberId: 'pn-1', alreadyVerified: false }),
+    subscribeApp: jest.fn().mockResolvedValue(undefined),
     requestCode: jest.fn().mockResolvedValue(undefined),
     verifyCode: jest.fn().mockResolvedValue(undefined),
     register: jest.fn().mockResolvedValue(undefined),
@@ -67,9 +70,39 @@ describe('WhatsAppConnectionService', () => {
 
     const connected = await service.verifyCode('b1', '123456');
     expect(onboarding.verifyCode).toHaveBeenCalledWith('pn-1', '123456');
+    expect(onboarding.subscribeApp).toHaveBeenCalled();
     expect(onboarding.register).toHaveBeenCalledWith('pn-1');
     expect(connected.status).toBe(WhatsAppConnectionStatus.CONNECTED);
     expect(current().whatsappConnectedAt).toBeInstanceOf(Date);
+  });
+
+  it('connects at once when the number is already verified in the WABA', async () => {
+    const { service, onboarding } = setup(makeBusiness());
+    onboarding.addPhoneNumber.mockResolvedValue({
+      phoneNumberId: 'pn-9',
+      alreadyVerified: true,
+    });
+
+    const view = await service.requestCode('b1', 'SMS');
+    expect(onboarding.requestCode).not.toHaveBeenCalled();
+    expect(onboarding.subscribeApp).toHaveBeenCalled();
+    expect(onboarding.register).toHaveBeenCalledWith('pn-9');
+    expect(view.status).toBe(WhatsAppConnectionStatus.CONNECTED);
+  });
+
+  it('does not mark the shop connected when the webhook subscription fails', async () => {
+    const { service, onboarding, current } = setup(
+      makeBusiness({
+        whatsappPhoneNumberId: 'pn-1',
+        whatsappStatus: WhatsAppConnectionStatus.CODE_SENT,
+      }),
+    );
+    onboarding.subscribeApp.mockRejectedValue(new Error('no permission'));
+    await expect(service.verifyCode('b1', '123456')).rejects.toThrow(
+      'no permission',
+    );
+    expect(onboarding.register).not.toHaveBeenCalled();
+    expect(current().whatsappStatus).toBe(WhatsAppConnectionStatus.CODE_SENT);
   });
 
   it('does not add the number to Meta twice when resending a code', async () => {

@@ -114,16 +114,22 @@ export class WhatsAppConnectionService {
     }
 
     if (business.whatsappPhoneNumberId === null) {
-      const { phoneNumberId } = await this.onboarding.addPhoneNumber({
-        countryCode: business.whatsappCountryCode,
-        nationalNumber: business.whatsappPhoneNumber.slice(
-          business.whatsappCountryCode.length,
-        ),
-        verifiedName: displayNameFor(business),
-      });
+      const { phoneNumberId, alreadyVerified } =
+        await this.onboarding.addPhoneNumber({
+          countryCode: business.whatsappCountryCode,
+          nationalNumber: business.whatsappPhoneNumber.slice(
+            business.whatsappCountryCode.length,
+          ),
+          verifiedName: displayNameFor(business),
+        });
       business = await this.saveUnique(businessId, {
         whatsappPhoneNumberId: phoneNumberId,
       });
+      // Ordify's team already confirmed this number in WhatsApp Manager, so
+      // Meta will not send another code: finish connecting it now.
+      if (alreadyVerified) {
+        return this.connect(businessId, phoneNumberId);
+      }
     }
 
     await this.onboarding.requestCode(business.whatsappPhoneNumberId!, method);
@@ -159,6 +165,16 @@ export class WhatsAppConnectionService {
       if (!(await this.isAlreadyVerified(phoneNumberId))) throw error;
     }
 
+    return this.connect(businessId, phoneNumberId);
+  }
+
+  private async connect(
+    businessId: string,
+    phoneNumberId: string,
+  ): Promise<WhatsAppConnectionView> {
+    // Webhooks first: a number that is registered but whose WABA has no app
+    // subscribed looks connected yet never receives a customer message.
+    await this.onboarding.subscribeApp();
     await this.onboarding.register(phoneNumberId);
 
     const updated = await this.prisma.business.update({
