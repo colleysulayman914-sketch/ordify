@@ -97,7 +97,7 @@ export function AddProductModal({ businessId, categories }: Props) {
               </div>
               <div>
                 <label className="label" htmlFor="product-price">
-                  Price (GMD)
+                  First price (GMD)
                 </label>
                 <input
                   className="input"
@@ -108,6 +108,24 @@ export function AddProductModal({ businessId, categories }: Props) {
                   step="0.01"
                   required
                 />
+              </div>
+              <div>
+                <label className="label" htmlFor="product-min-price">
+                  Last price (GMD, optional)
+                </label>
+                <input
+                  className="input"
+                  id="product-min-price"
+                  name="minPriceGmd"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="Leave empty for a fixed price"
+                />
+                <p className="admin-muted whatsapp-connect__hint">
+                  The lowest you&apos;ll accept. Your AI assistant can bargain
+                  down to it but never below, and never tells customers.
+                </p>
               </div>
               <div>
                 <label className="label" htmlFor="product-sku">

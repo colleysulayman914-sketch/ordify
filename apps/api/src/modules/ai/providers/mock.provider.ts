@@ -9,6 +9,8 @@ const HELP = [
   '🧺 cart   see what is in your basket',
   '➕ add <productId> 1   add an item',
   '🗑️ remove <productId>   take something out',
+  '🤝 offer <productId> 750   make a price offer',
+  '📅 services / slots <serviceId> <date> / book <serviceId> <date>T<time>',
   '✅ checkout   place your order',
   '📦 status   check your latest order',
   '👋 human   chat with a person',
@@ -87,6 +89,58 @@ export class MockAiProvider implements AiProvider {
       return { replyText: formatToolReply('removeFromCart', result) };
     }
 
+    // "offer <productId> 750" — a price offer in dalasis, for bargaining.
+    const offerMatch = text.match(
+      /^offer\s+([0-9a-f-]{36})\s+D?(\d+(?:\.\d{1,2})?)$/i,
+    );
+    if (offerMatch !== null) {
+      const result = await input.executeTool('negotiatePrice', {
+        productId: offerMatch[1],
+        offerPriceCents: Math.round(Number(offerMatch[2]) * 100),
+      });
+      return { replyText: formatToolReply('negotiatePrice', result) };
+    }
+
+    // Appointments: "services", "slots <serviceId> 2026-11-25",
+    // "book <serviceId> 2026-11-25T10:30", "bookings", "cancel booking <id>".
+    if (lower === 'services') {
+      const result = await input.executeTool('listServices', {});
+      return { replyText: formatToolReply('listServices', result) };
+    }
+    const slotsMatch = text.match(
+      /^slots\s+([0-9a-f-]{36})\s+(\d{4}-\d{2}-\d{2})$/i,
+    );
+    if (slotsMatch !== null) {
+      const result = await input.executeTool('checkAvailability', {
+        serviceId: slotsMatch[1],
+        date: slotsMatch[2],
+      });
+      return { replyText: formatToolReply('checkAvailability', result) };
+    }
+    const bookMatch = text.match(
+      /^book\s+([0-9a-f-]{36})\s+(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})$/i,
+    );
+    if (bookMatch !== null) {
+      const result = await input.executeTool('bookAppointment', {
+        serviceId: bookMatch[1],
+        startsAt: bookMatch[2],
+      });
+      return { replyText: formatToolReply('bookAppointment', result) };
+    }
+    if (lower === 'bookings') {
+      const result = await input.executeTool('getMyBookings', {});
+      return { replyText: formatToolReply('getMyBookings', result) };
+    }
+    const cancelBookingMatch = text.match(
+      /^cancel\s+booking\s+([0-9a-f-]{36})$/i,
+    );
+    if (cancelBookingMatch !== null) {
+      const result = await input.executeTool('cancelBooking', {
+        bookingId: cancelBookingMatch[1],
+      });
+      return { replyText: formatToolReply('cancelBooking', result) };
+    }
+
     if (lower.startsWith('search ') || lower.startsWith('find ')) {
       const query = text.replace(/^(search|find)\s+/i, '').trim();
       const result = await input.executeTool('searchProducts', { query });
@@ -126,6 +180,69 @@ function formatToolReply(tool: string, result: unknown): string {
     typeof (result as { error: unknown }).error === 'string'
   ) {
     return `Oops, that did not work 😕 ${(result as { error: string }).error}`;
+  }
+
+  if (tool === 'listServices' && isRecord(result)) {
+    const services = Array.isArray(result.services)
+      ? (result.services as Array<Record<string, unknown>>)
+      : [];
+    if (services.length === 0) return 'No services listed yet.';
+    return [
+      'Here is what we offer ✂️',
+      ...services.map(
+        (s) =>
+          `${String(s.name)}  D${(Number(s.priceCents) / 100).toFixed(2)}  ${String(s.durationMinutes)} min\n   id: ${String(s.id)}`,
+      ),
+    ].join('\n');
+  }
+
+  if (tool === 'checkAvailability' && isRecord(result)) {
+    const slots = Array.isArray(result.slots) ? (result.slots as string[]) : [];
+    if (result.open === false) return `We're closed on ${String(result.date)}.`;
+    if (slots.length === 0) {
+      return `Sorry, no free times on ${String(result.date)}.`;
+    }
+    return `Free times on ${String(result.date)}: ${slots.join(', ')}`;
+  }
+
+  if (
+    (tool === 'bookAppointment' || tool === 'cancelBooking') &&
+    isRecord(result) &&
+    isRecord(result.booking)
+  ) {
+    const b = result.booking;
+    const when = String(b.startsAt).replace('T', ' at ');
+    return tool === 'bookAppointment'
+      ? `Booked ✅ ${String(b.service)} on ${when}.\nBooking: ${String(b.bookingId)}`
+      : `Cancelled your ${String(b.service)} on ${when}.`;
+  }
+
+  if (tool === 'getMyBookings' && isRecord(result)) {
+    const bookings = Array.isArray(result.bookings)
+      ? (result.bookings as Array<Record<string, unknown>>)
+      : [];
+    if (bookings.length === 0) return 'You have no upcoming bookings.';
+    return [
+      'Your bookings 📅',
+      ...bookings.map(
+        (b) =>
+          `${String(b.service)} on ${String(b.startsAt).replace('T', ' at ')}\n   id: ${String(b.bookingId)}`,
+      ),
+    ].join('\n');
+  }
+
+  if (tool === 'negotiatePrice' && isRecord(result)) {
+    const dalasis = (cents: unknown) =>
+      typeof cents === 'number' ? `D${(cents / 100).toFixed(2)}` : '';
+    if (result.accepted === true) {
+      return `Deal 🤝 ${String(result.name)} for ${dalasis(result.agreedPriceCents)} each. Add it to your cart and check out whenever you're ready.`;
+    }
+    if (result.accepted === false) {
+      return result.finalOffer === true
+        ? `I really can't go lower than ${dalasis(result.counterPriceCents)} for ${String(result.name)} 🙏`
+        : `How about ${dalasis(result.counterPriceCents)} for ${String(result.name)}? 😊`;
+    }
+    return `Sorry, ${String(result.name)} has a fixed price of ${dalasis(result.priceCents)}.`;
   }
 
   if (

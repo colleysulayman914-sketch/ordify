@@ -20,6 +20,8 @@ import { OrdersModule } from './modules/orders/orders.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { SubscriptionsModule } from './modules/subscriptions/subscriptions.module';
 import { WhatsAppModule } from './modules/whatsapp/whatsapp.module';
+import { ConversationsModule } from './modules/conversations/conversations.module';
+import { BookingsModule } from './modules/bookings/bookings.module';
 
 @Module({
   // Import order is intentional. Only AppConfigModule is @Global().
@@ -45,6 +47,8 @@ import { WhatsAppModule } from './modules/whatsapp/whatsapp.module';
     SubscriptionsModule,
     AiModule,
     WhatsAppModule,
+    ConversationsModule,
+    BookingsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

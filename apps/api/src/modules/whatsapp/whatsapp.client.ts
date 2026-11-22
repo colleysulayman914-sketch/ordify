@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   Inject,
   Injectable,
@@ -32,7 +33,8 @@ export class WhatsAppClient {
 
     // Test/CI mock — no Graph HTTP call.
     if (token === 'test-mock-token') {
-      return { waMessageId: `wamid.mock.${Date.now()}` };
+      // Unique even when two messages go out in the same millisecond.
+      return { waMessageId: `wamid.mock.${Date.now()}.${randomUUID()}` };
     }
 
     const version = this.config.WHATSAPP_API_VERSION;

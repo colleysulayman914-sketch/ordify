@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { deleteProduct } from '@/lib/actions/products';
 import { PageHeader } from '@/components/dashboard/PageHeader';
 import { AddProductModal } from '@/components/products/AddProductModal';
+import { EditProductModal } from '@/components/products/EditProductModal';
 import { apiFetch } from '@/lib/api';
 import { requireActiveSubscription } from '@/lib/subscription-guard';
 import type { Category, ProductListResponse } from '@/lib/types';
@@ -218,7 +219,15 @@ export default async function ProductsPage({ params, searchParams }: PageProps) 
                         ? (categoryMap.get(product.categoryId) ?? '—')
                         : '—'}
                     </td>
-                    <td>{formatPrice(product.priceCents, product.currency)}</td>
+                    <td>
+                      {formatPrice(product.priceCents, product.currency)}
+                      {product.minPriceCents !== null &&
+                      product.minPriceCents < product.priceCents ? (
+                        <div className="admin-muted products-table__last-price">
+                          Last {formatPrice(product.minPriceCents, product.currency)}
+                        </div>
+                      ) : null}
+                    </td>
                     <td>{product.inventory?.available ?? 0}</td>
                     <td>{formatDate(product.createdAt)}</td>
                     <td>
@@ -232,7 +241,12 @@ export default async function ProductsPage({ params, searchParams }: PageProps) 
                         {product.active ? 'Approved' : 'Not Published'}
                       </span>
                     </td>
-                    <td>
+                    <td className="products-table__actions-cell">
+                      <EditProductModal
+                        businessId={businessId}
+                        product={product}
+                        categories={categories}
+                      />
                       <form
                         action={deleteProduct.bind(null, businessId, product.id)}
                         className="products-table__actions"

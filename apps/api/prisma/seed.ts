@@ -6,6 +6,7 @@ import {
   PlatformRole,
   SubscriptionPlanTier,
   SubscriptionStatus,
+  WhatsAppConnectionStatus,
 } from '../src/generated/prisma/client';
 import { hashPassword } from '../src/modules/auth/password';
 import { newId } from '../src/common/ids';
@@ -90,7 +91,11 @@ async function main() {
           name: SEED_BUSINESS_NAME,
           slug: SEED_BUSINESS_SLUG,
           ...(seedPhoneNumberId !== undefined && seedPhoneNumberId.length > 0
-            ? { whatsappPhoneNumberId: seedPhoneNumberId }
+            ? {
+                whatsappPhoneNumberId: seedPhoneNumberId,
+                whatsappStatus: WhatsAppConnectionStatus.CONNECTED,
+                whatsappConnectedAt: new Date(),
+              }
             : {}),
         },
       });
@@ -100,7 +105,11 @@ async function main() {
     ) {
       business = await prisma.business.update({
         where: { id: business.id },
-        data: { whatsappPhoneNumberId: seedPhoneNumberId },
+        data: {
+          whatsappPhoneNumberId: seedPhoneNumberId,
+          whatsappStatus: WhatsAppConnectionStatus.CONNECTED,
+          whatsappConnectedAt: business.whatsappConnectedAt ?? new Date(),
+        },
       });
     }
 

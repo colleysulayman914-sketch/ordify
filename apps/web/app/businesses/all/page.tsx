@@ -3,11 +3,13 @@ import { redirect } from 'next/navigation';
 import { AdminShell } from '@/components/dashboard/AdminShell';
 import { PageHeader } from '@/components/dashboard/PageHeader';
 import { apiFetch } from '@/lib/api';
+import { businessCategoryLabel } from '@/lib/business-categories';
 import type { SidebarBusiness } from '@/components/dashboard/Sidebar';
 import type { SubscriptionSummary, UserMe } from '@/lib/types';
 
 type PlatformBusiness = SidebarBusiness & {
   slug: string;
+  category: string;
   createdAt: string;
   memberCount: number;
   productCount: number;
@@ -71,6 +73,7 @@ export default async function AllBusinessesPage() {
                   <tr>
                     <th>Name</th>
                     <th>Slug</th>
+                    <th>Category</th>
                     <th>Plan</th>
                     <th>Members</th>
                     <th>Products</th>
@@ -84,6 +87,7 @@ export default async function AllBusinessesPage() {
                     <tr key={business.id}>
                       <td className="products-table__name">{business.name}</td>
                       <td>{business.slug}</td>
+                      <td>{businessCategoryLabel(business.category)}</td>
                       <td>{planLabel(business.subscription)}</td>
                       <td>{business.memberCount}</td>
                       <td>{business.productCount}</td>

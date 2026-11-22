@@ -27,6 +27,12 @@ export class CreateProductDto {
   @Min(0)
   priceCents!: number;
 
+  /** Last price: lowest accepted when bargaining. Omit or null for a fixed price. */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  minPriceCents?: number | null;
+
   @IsOptional()
   @IsString()
   @MinLength(3)

@@ -1,9 +1,11 @@
 import { HttpException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { PrismaService } from '../../common/prisma';
+import { BookingsService } from '../bookings/bookings.service';
 import { CartService } from '../cart/cart.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { OrdersService } from '../orders/orders.service';
+import { PriceNegotiationService } from '../products/price-negotiation.service';
 import { ProductsService } from '../products/products.service';
 import { CommerceToolsService } from './ai.tools';
 import type { AiTurnContext } from './ai.types';
@@ -31,6 +33,17 @@ describe('CommerceToolsService', () => {
       update: jest.fn(),
     },
   };
+  const negotiations = {
+    offer: jest.fn(),
+    unitPrices: jest.fn(),
+  };
+  const bookings = {
+    listServices: jest.fn(),
+    availability: jest.fn(),
+    book: jest.fn(),
+    customerBookings: jest.fn(),
+    cancel: jest.fn(),
+  };
 
   const ctx: AiTurnContext = {
     businessId: 'b1',
@@ -51,6 +64,8 @@ describe('CommerceToolsService', () => {
         { provide: CartService, useValue: cart },
         { provide: OrdersService, useValue: orders },
         { provide: PrismaService, useValue: prisma },
+        { provide: PriceNegotiationService, useValue: negotiations },
+        { provide: BookingsService, useValue: bookings },
       ],
     }).compile();
     service = module.get(CommerceToolsService);
@@ -93,6 +108,142 @@ describe('CommerceToolsService', () => {
     const result = await service.execute('requestHumanSupport', {}, ctx);
     expect(prisma.conversation.update).toHaveBeenCalled();
     expect(result).toMatchObject({ handedOff: true });
+  });
+
+  it('marks negotiable products without revealing the last price', async () => {
+    products.search.mockResolvedValue([
+      {
+        id: 'p1',
+        name: 'Ankara dress',
+        priceCents: 100000,
+        minPriceCents: 70000,
+        currency: 'GMD',
+        inventory: { available: 3 },
+      },
+      {
+        id: 'p2',
+        name: 'Rice 5kg',
+        priceCents: 45000,
+        minPriceCents: null,
+        currency: 'GMD',
+        inventory: { available: 9 },
+      },
+    ]);
+    const result = (await service.execute('searchProducts', {}, ctx)) as {
+      products: Array<Record<string, unknown>>;
+    };
+    expect(result.products[0]).toMatchObject({ negotiable: true });
+    expect(result.products[1]).toMatchObject({ negotiable: false });
+    expect(JSON.stringify(result)).not.toContain('70000');
+    expect(JSON.stringify(result)).not.toContain('minPrice');
+  });
+
+  it('relays offers to the negotiation rules', async () => {
+    negotiations.offer.mockResolvedValue({
+      productId: 'p1',
+      productName: 'Ankara dress',
+      currency: 'GMD',
+      outcome: { kind: 'counter', counterPriceCents: 90000, final: false },
+    });
+    const result = await service.execute(
+      'negotiatePrice',
+      { productId: 'p1', offerPriceCents: 50000 },
+      ctx,
+    );
+    expect(negotiations.offer).toHaveBeenCalledWith(
+      'b1',
+      'c1',
+      'p1',
+      50000,
+      'in-1',
+    );
+    expect(result).toMatchObject({
+      accepted: false,
+      counterPriceCents: 90000,
+      finalOffer: false,
+    });
+  });
+
+  it('shows agreed prices in the cart', async () => {
+    cart.get.mockResolvedValue({
+      id: 'cart-1',
+      items: [
+        {
+          productId: 'p1',
+          quantity: 2,
+          product: {
+            name: 'Ankara dress',
+            priceCents: 100000,
+            minPriceCents: 70000,
+            currency: 'GMD',
+          },
+        },
+      ],
+    });
+    negotiations.unitPrices.mockResolvedValue(new Map([['p1', 80000]]));
+    const result = await service.execute('getCart', {}, ctx);
+    expect(result).toMatchObject({
+      totalCents: 160000,
+      items: [
+        {
+          priceCents: 80000,
+          listPriceCents: 100000,
+          bargained: true,
+        },
+      ],
+    });
+  });
+
+  it('books appointments for the customer in context', async () => {
+    bookings.book.mockResolvedValue({
+      id: 'bk1',
+      status: 'CONFIRMED',
+      startsAt: new Date('2026-11-25T10:30:00Z'),
+      endsAt: new Date('2026-11-25T11:00:00Z'),
+      priceCents: 30000,
+      currency: 'GMD',
+      service: { name: 'Haircut' },
+    });
+    const result = await service.execute(
+      'bookAppointment',
+      { serviceId: 's1', startsAt: '2026-11-25T10:30', note: 'skin fade' },
+      ctx,
+    );
+    expect(bookings.book).toHaveBeenCalledWith({
+      businessId: 'b1',
+      customerId: 'c1',
+      serviceId: 's1',
+      startsAt: '2026-11-25T10:30',
+      note: 'skin fade',
+    });
+    expect(result).toEqual({
+      booked: true,
+      booking: {
+        bookingId: 'bk1',
+        service: 'Haircut',
+        status: 'CONFIRMED',
+        startsAt: '2026-11-25T10:30',
+        endsAt: '2026-11-25T11:00',
+        priceCents: 30000,
+        currency: 'GMD',
+      },
+    });
+  });
+
+  it("only cancels the customer's own bookings", async () => {
+    bookings.cancel.mockResolvedValue({
+      id: 'bk1',
+      status: 'CANCELLED',
+      startsAt: new Date('2026-11-25T10:30:00Z'),
+      endsAt: new Date('2026-11-25T11:00:00Z'),
+      priceCents: 30000,
+      currency: 'GMD',
+      service: { name: 'Haircut' },
+    });
+    await service.execute('cancelBooking', { bookingId: 'bk1' }, ctx);
+    expect(bookings.cancel).toHaveBeenCalledWith('b1', 'bk1', {
+      customerId: 'c1',
+    });
   });
 
   it('maps HttpException to error object', async () => {

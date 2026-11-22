@@ -5,6 +5,7 @@ import { AppModule } from './../src/app.module';
 import { APP_CONFIG, type AppConfig } from './../src/common/config';
 import { configureHttpEdge } from './../src/common/http';
 import { activateSubscriptionForBusiness } from './helpers/activate-subscription';
+import { uniqueWhatsAppNumber } from './helpers/whatsapp-number';
 
 const WEBHOOK_SECRET =
   process.env.MODEM_WEBHOOK_SECRET ?? 'ci-modem-webhook-secret-for-tests!!';
@@ -48,6 +49,8 @@ describe('Platform subscriptions (e2e)', () => {
       .send({
         name: 'Sub Shop',
         slug: `sub-shop-${Date.now()}`,
+        category: 'GROCERIES',
+        ...uniqueWhatsAppNumber(),
       })
       .expect(201);
     businessId = business.body.id as string;

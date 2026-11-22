@@ -1,22 +1,37 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
+  type BusinessCategory,
   ConversationStatus,
   MessageDirection,
 } from '../../generated/prisma/client';
 import { APP_CONFIG, type AppConfig } from '../../common/config';
 import { PrismaService } from '../../common/prisma';
+import { businessPromptContext } from '../businesses/business-categories';
 import { CommerceToolsService } from './ai.tools';
 import {
   AI_PROVIDER,
-  HANDED_OFF_CUSTOMER_REPLY,
   PROVIDER_UNAVAILABLE_REPLY,
   type AiChatMessage,
   type AiProvider,
   type AiTurnContext,
 } from './ai.types';
 
-const SYSTEM_PROMPT =
-  'You are a friendly shopping buddy on WhatsApp 🛒. Chat naturally like a helpful human. Keep replies warm, clear, and short. Use emojis when they feel right 😊. Prefer line breaks over dashes or bullet hyphens. Always use tools for catalogue, cart, and orders. Never invent stock or prices.';
+const SYSTEM_PROMPT = [
+  'You are a friendly shopping buddy on WhatsApp 🛒. Chat naturally like a helpful human. Keep replies warm, clear, and short. Use emojis when they feel right 😊. Prefer line breaks over dashes or bullet hyphens. Always use tools for catalogue, cart, and orders. Never invent stock or prices.',
+  'All prices are in Gambian dalasis (GMD). Tools return amounts in bututs (priceCents, totalCents; 100 bututs = 1 dalasi), so divide by 100 and write the price with a D in front: priceCents 2500 is D25.00. Never quote prices in any other currency.',
+  'Use product and order ids only inside tool calls. Do not show raw ids to the customer unless they ask for one.',
+  'When an order is created and a payment link (launchUrl) is returned, share that link so the customer can pay.',
+  'If the customer wants a person, or you cannot help, call requestHumanSupport.',
+  'Bargaining: some products have negotiable: true. Quote the listed price and do not say it is negotiable unless the customer asks for a discount or offers a lower price. When they do, call negotiatePrice with their offer and reply with exactly what it returns: the agreed price, or the counter-offer. Never make up, lower or round a counter-offer yourself, and never say there is a minimum or lowest price. For products that are not negotiable, politely keep the listed price. Convert offers to bututs (D250 = 25000).',
+].join('\n');
+
+/** Shared rules first, then the shop's own context (name, category). */
+export function buildSystemPrompt(
+  business: { name: string; category: BusinessCategory } | null | undefined,
+): string {
+  if (business === null || business === undefined) return SYSTEM_PROMPT;
+  return `${SYSTEM_PROMPT}\n${businessPromptContext(business)}`;
+}
 
 const HISTORY_LIMIT = 20;
 
@@ -24,6 +39,8 @@ export interface AiOrchestratorResult {
   replyText: string;
   provider: string;
   skippedAi: boolean;
+  /** True when nothing should be sent, e.g. staff have taken the chat over. */
+  silent?: boolean;
 }
 
 @Injectable()
@@ -44,6 +61,7 @@ export class AiOrchestrator {
   async handleInbound(ctx: AiTurnContext): Promise<AiOrchestratorResult> {
     const conversation = await this.prisma.conversation.findUnique({
       where: { id: ctx.conversationId },
+      include: { business: { select: { name: true, category: true } } },
     });
     if (conversation === null) {
       this.logger.warn(
@@ -57,11 +75,13 @@ export class AiOrchestrator {
       };
     }
 
+    // Staff have the chat: the AI stays out of it until they hand it back.
     if (conversation.status === ConversationStatus.HANDED_OFF) {
       return {
-        replyText: HANDED_OFF_CUSTOMER_REPLY,
+        replyText: '',
         provider: this.provider.name,
         skippedAi: true,
+        silent: true,
       };
     }
 
@@ -99,7 +119,7 @@ export class AiOrchestrator {
 
     try {
       const turn = await this.provider.runTurn({
-        systemPrompt: SYSTEM_PROMPT,
+        systemPrompt: buildSystemPrompt(conversation.business),
         messages,
         tools: this.tools.definitions(),
         maxToolRounds: this.config.AI_MAX_TOOL_ROUNDS,
@@ -141,11 +161,11 @@ export class AiOrchestrator {
     });
   }
 
-  private hasProviderCredentials(provider: 'openai'): boolean {
+  private hasProviderCredentials(provider: 'anthropic'): boolean {
     return (
-      provider === 'openai' &&
-      this.config.OPENAI_API_KEY !== undefined &&
-      this.config.OPENAI_API_KEY.length > 0
+      provider === 'anthropic' &&
+      this.config.ANTHROPIC_API_KEY !== undefined &&
+      this.config.ANTHROPIC_API_KEY.length > 0
     );
   }
 }
