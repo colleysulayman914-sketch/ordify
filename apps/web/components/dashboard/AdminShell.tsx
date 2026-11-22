@@ -1,0 +1,60 @@
+'use client';
+
+import { usePathname } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { DashboardHeader } from '@/components/dashboard/DashboardHeader';
+import {
+  Sidebar,
+  SidebarMenu,
+  type SidebarBusiness,
+} from '@/components/dashboard/Sidebar';
+import { Logo } from '@/components/marketing/Logo';
+
+export function AdminShell({
+  businessId,
+  user,
+  businesses,
+  children,
+}: {
+  businessId: string;
+  user: { name: string | null; email: string; avatarUrl: string | null };
+  businesses: SidebarBusiness[] | null;
+  children: React.ReactNode;
+}) {
+  const pathname = usePathname();
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
+
+  return (
+    <div className={`admin-shell${mobileOpen ? ' admin-shell--nav-open' : ''}`}>
+      <Sidebar businessId={businessId} businesses={businesses} />
+
+      {mobileOpen && (
+        <button
+          type="button"
+          className="admin-shell__backdrop"
+          aria-label="Close navigation"
+          onClick={() => setMobileOpen(false)}
+        />
+      )}
+
+      <div className="admin-shell__drawer">
+        <div className="admin-sidebar__brand">
+          <Logo size="sidebar" className="admin-sidebar__logo" />
+        </div>
+        <SidebarMenu businessId={businessId} businesses={businesses} />
+      </div>
+
+      <div className="admin-body">
+        <DashboardHeader
+          user={user}
+          onMenuClick={() => setMobileOpen((open) => !open)}
+        />
+        <main className="admin-content">{children}</main>
+      </div>
+    </div>
+  );
+}

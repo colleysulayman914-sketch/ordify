@@ -1,0 +1,111 @@
+import { ConversationStatus } from '../../generated/prisma/client';
+import { APP_CONFIG } from '../../common/config';
+import { PrismaService } from '../../common/prisma';
+import { Test } from '@nestjs/testing';
+import { AiOrchestrator } from './ai.orchestrator';
+import { CommerceToolsService } from './ai.tools';
+import {
+  AI_PROVIDER,
+  HANDED_OFF_CUSTOMER_REPLY,
+  type AiProvider,
+} from './ai.types';
+
+describe('AiOrchestrator', () => {
+  const prisma = {
+    conversation: {
+      findUnique: jest.fn(),
+      update: jest.fn(),
+    },
+    message: {
+      findMany: jest.fn(),
+    },
+  };
+
+  const tools = {
+    definitions: jest.fn().mockReturnValue([]),
+    execute: jest.fn(),
+  };
+
+  const provider: AiProvider = {
+    name: 'mock',
+    runTurn: jest.fn().mockResolvedValue({ replyText: 'from-provider' }),
+  };
+
+  let orchestrator: AiOrchestrator;
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    const module = await Test.createTestingModule({
+      providers: [
+        AiOrchestrator,
+        { provide: PrismaService, useValue: prisma },
+        { provide: CommerceToolsService, useValue: tools },
+        { provide: AI_PROVIDER, useValue: provider },
+        {
+          provide: APP_CONFIG,
+          useValue: {
+            AI_PROVIDER: 'mock',
+            AI_MAX_TOOL_ROUNDS: 5,
+            OPENAI_API_KEY: undefined,
+          },
+        },
+      ],
+    }).compile();
+    orchestrator = module.get(AiOrchestrator);
+  });
+
+  it('skips AI when conversation is handed off', async () => {
+    prisma.conversation.findUnique.mockResolvedValue({
+      id: 'conv-1',
+      businessId: 'b1',
+      customerId: 'c1',
+      status: ConversationStatus.HANDED_OFF,
+    });
+
+    const result = await orchestrator.handleInbound({
+      businessId: 'b1',
+      customerId: 'c1',
+      conversationId: 'conv-1',
+      inboundMessageId: 'm1',
+    });
+
+    expect(result.skippedAi).toBe(true);
+    expect(result.replyText).toBe(HANDED_OFF_CUSTOMER_REPLY);
+    expect(provider.runTurn).not.toHaveBeenCalled();
+  });
+
+  it('calls provider for active conversations', async () => {
+    prisma.conversation.findUnique.mockResolvedValue({
+      id: 'conv-1',
+      businessId: 'b1',
+      customerId: 'c1',
+      status: ConversationStatus.ACTIVE,
+    });
+    prisma.message.findMany.mockResolvedValue([
+      {
+        direction: 'INBOUND',
+        body: 'cart',
+      },
+    ]);
+
+    const result = await orchestrator.handleInbound({
+      businessId: 'b1',
+      customerId: 'c1',
+      conversationId: 'conv-1',
+      inboundMessageId: 'm1',
+    });
+
+    expect(result.skippedAi).toBe(false);
+    expect(result.replyText).toBe('from-provider');
+    expect(provider.runTurn).toHaveBeenCalled();
+  });
+
+  it('releaseConversation sets ACTIVE', async () => {
+    prisma.conversation.update.mockResolvedValue({});
+    await orchestrator.releaseConversation('conv-1');
+    expect(prisma.conversation.update).toHaveBeenCalledWith({
+      where: { id: 'conv-1' },
+      data: { status: ConversationStatus.ACTIVE },
+    });
+  });
+});

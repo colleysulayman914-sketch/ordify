@@ -1,0 +1,86 @@
+export type BillingInterval = 'MONTHLY' | 'ANNUAL';
+
+export type SubscriptionSummary = {
+  status: string;
+  planTier: 'STARTER' | 'BUSINESS' | 'ENTERPRISE';
+  billingInterval: BillingInterval | null;
+  amountCents: number;
+  currency: string;
+  trialEndsAt: string | null;
+  currentPeriodStart: string | null;
+  currentPeriodEnd: string | null;
+  active: boolean;
+  onTrial: boolean;
+  checkoutRequired: boolean;
+};
+
+export type Business = {
+  id: string;
+  name: string;
+  slug: string;
+  whatsappPhoneNumberId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  subscription: SubscriptionSummary | null;
+};
+
+export type UserMe = {
+  id: string;
+  email: string;
+  name: string | null;
+  avatarUrl: string | null;
+  platformRole: string;
+  createdAt: string;
+  memberships?: { businessId: string; role: string }[];
+};
+
+export type Product = {
+  id: string;
+  name: string;
+  description: string | null;
+  sku: string | null;
+  priceCents: number;
+  currency: string;
+  imageUrl: string | null;
+  active: boolean;
+  categoryId: string | null;
+  minStock: number;
+  createdAt: string;
+  updatedAt: string;
+  inventory?: { available: number; reserved: number; sold: number };
+};
+
+export type ProductListResponse = {
+  items: Product[];
+  total: number;
+  page: number;
+  pageSize: number;
+  pageCount: number;
+  summary: {
+    activeCount: number;
+    stockTotal: number;
+    soldTotal: number;
+    lowStockCount: number;
+  };
+};
+
+export type Category = {
+  id: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type InventorySnapshot = {
+  productId: string;
+  available: number;
+  reserved: number;
+  sold: number;
+  minStock: number;
+};
+
+export type ApiErrorBody = {
+  code?: string;
+  message?: string | string[];
+  statusCode?: number;
+};

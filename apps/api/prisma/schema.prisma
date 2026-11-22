@@ -1,0 +1,452 @@
+// commerce_api — Prisma schema.
+// No `url` in datasource — Prisma 7: CLI url in prisma7.config.ts, runtime via adapter.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  runtime      = "nodejs"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum BusinessRole {
+  OWNER
+  STAFF
+  DRIVER
+
+  @@map("business_role")
+}
+
+/** Platform-wide role (SaaS operator), separate from per-business membership. */
+enum PlatformRole {
+  USER
+  SUPER_ADMIN
+
+  @@map("platform_role")
+}
+
+enum OrderStatus {
+  PENDING
+  AWAITING_PAYMENT
+  PAID
+  CONFIRMED
+  PREPARING
+  READY_FOR_PICKUP
+  OUT_FOR_DELIVERY
+  DELIVERED
+  COMPLETED
+  CANCELLED
+  REFUNDED
+  DISPUTED
+  FAILED
+
+  @@map("order_status")
+}
+
+enum PaymentStatus {
+  UNPAID
+  PENDING
+  PAID
+  FAILED
+  CANCELLED
+  REFUNDED
+
+  @@map("payment_status")
+}
+
+enum PaymentProvider {
+  WAVE
+  MODEM
+
+  @@map("payment_provider")
+}
+
+/** One direct-charge attempt. UNKNOWN means the Modem call may have been sent. */
+enum ChargeAttempt {
+  IDLE
+  SUBMITTING
+  UNKNOWN
+  CHARGED
+
+  @@map("charge_attempt")
+}
+
+/** Provider-session lifecycle (separate from Order.paymentStatus). */
+enum PaymentSessionStatus {
+  PENDING
+  PAID
+  FAILED
+  CANCELLED
+  EXPIRED
+
+  @@map("payment_session_status")
+}
+
+enum SubscriptionStatus {
+  PENDING
+  TRIALING
+  ACTIVE
+  EXPIRED
+  CANCELLED
+
+  @@map("subscription_status")
+}
+
+enum SubscriptionPlanTier {
+  STARTER
+  BUSINESS
+  ENTERPRISE
+
+  @@map("subscription_plan_tier")
+}
+
+enum BillingInterval {
+  MONTHLY
+  ANNUAL
+
+  @@map("billing_interval")
+}
+
+enum InventoryTxnType {
+  ADJUSTMENT
+  RESERVE
+  RELEASE
+  SALE
+
+  @@map("inventory_txn_type")
+}
+
+enum ConversationStatus {
+  ACTIVE
+  HANDED_OFF
+  CLOSED
+
+  @@map("conversation_status")
+}
+
+enum MessageDirection {
+  INBOUND
+  OUTBOUND
+
+  @@map("message_direction")
+}
+
+enum MessageType {
+  TEXT
+  LOCATION
+  INTERACTIVE
+  UNKNOWN
+
+  @@map("message_type")
+}
+
+model User {
+  id           String       @id @db.Uuid
+  email        String       @unique @db.VarChar(255)
+  passwordHash String       @map("password_hash") @db.VarChar(255)
+  name         String?      @db.VarChar(255)
+  avatarUrl    String?      @map("avatar_url") @db.VarChar(2048)
+  platformRole PlatformRole @default(USER) @map("platform_role")
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  memberships BusinessMember[]
+
+  @@map("users")
+}
+
+model Business {
+  id                    String   @id @db.Uuid
+  name                  String   @db.VarChar(255)
+  slug                  String   @unique @db.VarChar(255)
+  whatsappPhoneNumberId String?  @unique @map("whatsapp_phone_number_id") @db.VarChar(64)
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  members       BusinessMember[]
+  categories    Category[]
+  products      Product[]
+  carts         Cart[]
+  orders        Order[]
+  payments      Payment[]
+  conversations Conversation[]
+  subscription  BusinessSubscription?
+
+  @@map("businesses")
+}
+
+model BusinessMember {
+  id         String       @id @db.Uuid
+  businessId String       @map("business_id") @db.Uuid
+  userId     String       @map("user_id") @db.Uuid
+  role       BusinessRole
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, userId], map: "business_members_business_user_key")
+  @@index([userId], map: "business_members_user_idx")
+  @@map("business_members")
+}
+
+model Category {
+  id         String   @id @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  name       String   @db.VarChar(255)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  products Product[]
+
+  @@unique([businessId, name], map: "categories_business_name_key")
+  @@map("categories")
+}
+
+model Product {
+  id          String   @id @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  categoryId  String?  @map("category_id") @db.Uuid
+  name        String   @db.VarChar(255)
+  description String?  @db.Text
+  sku         String?  @db.VarChar(64)
+  priceCents  Int      @map("price_cents")
+  currency    String   @default("GMD") @db.VarChar(3)
+  imageUrl    String?  @map("image_url") @db.VarChar(2048)
+  active      Boolean  @default(true)
+  minStock    Int      @default(0) @map("min_stock")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business  Business   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  category  Category?  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  inventory Inventory?
+  cartItems CartItem[]
+  orderItems OrderItem[]
+
+  @@unique([businessId, sku], map: "products_business_sku_key")
+  @@index([businessId, active], map: "products_business_active_idx")
+  @@map("products")
+}
+
+model Inventory {
+  id        String   @id @db.Uuid
+  productId String   @unique @map("product_id") @db.Uuid
+  available Int      @default(0)
+  reserved  Int      @default(0)
+  sold      Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  product      Product                @relation(fields: [productId], references: [id], onDelete: Cascade)
+  transactions InventoryTransaction[]
+
+  @@map("inventories")
+}
+
+model InventoryTransaction {
+  id          String           @id @db.Uuid
+  inventoryId String           @map("inventory_id") @db.Uuid
+  type        InventoryTxnType
+  delta       Int
+  availableAfter Int           @map("available_after")
+  reservedAfter  Int           @map("reserved_after")
+  soldAfter      Int           @map("sold_after")
+  note        String?          @db.VarChar(512)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  inventory Inventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+
+  @@index([inventoryId, createdAt], map: "inventory_transactions_inventory_idx")
+  @@map("inventory_transactions")
+}
+
+model Customer {
+  id         String   @id @db.Uuid
+  phone      String   @unique @db.VarChar(32)
+  whatsappId String?  @unique @map("whatsapp_id") @db.VarChar(64)
+  name       String?  @db.VarChar(255)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  carts         Cart[]
+  orders        Order[]
+  conversations Conversation[]
+
+  @@map("customers")
+}
+
+model Conversation {
+  id         String             @id @db.Uuid
+  businessId String             @map("business_id") @db.Uuid
+  customerId String             @map("customer_id") @db.Uuid
+  status     ConversationStatus @default(ACTIVE)
+  createdAt  DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@unique([businessId, customerId], map: "conversations_business_customer_key")
+  @@index([customerId], map: "conversations_customer_idx")
+  @@map("conversations")
+}
+
+model Message {
+  id             String           @id @db.Uuid
+  conversationId String           @map("conversation_id") @db.Uuid
+  direction      MessageDirection
+  waMessageId    String?          @unique @map("wa_message_id") @db.VarChar(128)
+  type           MessageType      @default(TEXT)
+  body           String?          @db.Text
+  rawPayload     Json?            @map("raw_payload")
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt], map: "messages_conversation_idx")
+  @@map("messages")
+}
+
+model Cart {
+  id         String   @id @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  customerId String   @map("customer_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  customer Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  items    CartItem[]
+
+  @@unique([businessId, customerId], map: "carts_business_customer_key")
+  @@map("carts")
+}
+
+model CartItem {
+  id        String   @id @db.Uuid
+  cartId    String   @map("cart_id") @db.Uuid
+  productId String   @map("product_id") @db.Uuid
+  quantity  Int
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  cart    Cart    @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@unique([cartId, productId], map: "cart_items_cart_product_key")
+  @@map("cart_items")
+}
+
+model Order {
+  id             String        @id @db.Uuid
+  businessId     String        @map("business_id") @db.Uuid
+  customerId     String        @map("customer_id") @db.Uuid
+  status         OrderStatus   @default(PENDING)
+  paymentStatus  PaymentStatus @default(UNPAID) @map("payment_status")
+  subtotalCents  Int           @map("subtotal_cents")
+  deliveryCents  Int           @default(0) @map("delivery_cents")
+  totalCents     Int           @map("total_cents")
+  currency       String        @default("GMD") @db.VarChar(3)
+  deliveryAddress String?      @map("delivery_address") @db.Text
+  idempotencyKey String        @map("idempotency_key") @db.VarChar(255)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business Business    @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  customer Customer    @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  items    OrderItem[]
+  payment  Payment?
+
+  @@unique([businessId, idempotencyKey], map: "orders_business_idempotency_key")
+  @@index([businessId, status], map: "orders_business_status_idx")
+  @@map("orders")
+}
+
+model OrderItem {
+  id         String @id @db.Uuid
+  orderId    String @map("order_id") @db.Uuid
+  productId  String @map("product_id") @db.Uuid
+  productName String @map("product_name") @db.VarChar(255)
+  quantity   Int
+  unitPriceCents Int @map("unit_price_cents")
+  lineTotalCents Int @map("line_total_cents")
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@map("order_items")
+}
+
+model Payment {
+  id              String               @id @db.Uuid
+  businessId      String               @map("business_id") @db.Uuid
+  orderId         String               @unique @map("order_id") @db.Uuid
+  provider        PaymentProvider      @default(MODEM)
+  chargeState     ChargeAttempt        @default(IDLE) @map("charge_state")
+  sessionId       String?              @unique @map("session_id") @db.VarChar(128)
+  clientReference String               @unique @map("client_reference") @db.VarChar(255)
+  launchUrl       String?              @map("launch_url") @db.VarChar(2048)
+  amountCents     Int                  @map("amount_cents")
+  currency        String               @db.VarChar(3)
+  status          PaymentSessionStatus @default(PENDING)
+  webhookEventId  String?              @unique @map("webhook_event_id") @db.VarChar(128)
+  expiresAt       DateTime             @map("expires_at") @db.Timestamptz(6)
+  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  order    Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@index([status, expiresAt], map: "payments_status_expires_idx")
+  @@map("payments")
+}
+
+model BusinessSubscription {
+  id                 String               @id @db.Uuid
+  businessId         String               @unique @map("business_id") @db.Uuid
+  status             SubscriptionStatus   @default(PENDING)
+  planTier           SubscriptionPlanTier @default(STARTER) @map("plan_tier")
+  billingInterval    BillingInterval?     @map("billing_interval")
+  amountCents        Int                  @map("amount_cents")
+  currency           String               @db.VarChar(3)
+  trialEndsAt        DateTime?            @map("trial_ends_at") @db.Timestamptz(6)
+  currentPeriodStart DateTime?            @map("current_period_start") @db.Timestamptz(6)
+  currentPeriodEnd   DateTime?            @map("current_period_end") @db.Timestamptz(6)
+  createdAt          DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business Business              @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  payments SubscriptionPayment[]
+
+  @@map("business_subscriptions")
+}
+
+model SubscriptionPayment {
+  id              String               @id @db.Uuid
+  businessId      String               @map("business_id") @db.Uuid
+  subscriptionId  String               @map("subscription_id") @db.Uuid
+  sessionId       String?              @unique @map("session_id") @db.VarChar(128)
+  clientReference String               @unique @map("client_reference") @db.VarChar(255)
+  launchUrl       String?              @map("launch_url") @db.VarChar(2048)
+  amountCents     Int                  @map("amount_cents")
+  currency        String               @db.VarChar(3)
+  chargeState     ChargeAttempt        @default(IDLE) @map("charge_state")
+  billingInterval BillingInterval?     @map("billing_interval")
+  status          PaymentSessionStatus @default(PENDING)
+  webhookEventId  String?              @unique @map("webhook_event_id") @db.VarChar(128)
+  expiresAt       DateTime             @map("expires_at") @db.Timestamptz(6)
+  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  subscription BusinessSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@index([status, expiresAt], map: "subscription_payments_status_expires_idx")
+  @@map("subscription_payments")
+}

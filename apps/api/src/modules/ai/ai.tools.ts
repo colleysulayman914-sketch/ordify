@@ -1,0 +1,370 @@
+import { HttpException, Injectable } from '@nestjs/common';
+import { ConversationStatus } from '../../generated/prisma/client';
+import { isDomainError } from '../../common/errors';
+import { PrismaService } from '../../common/prisma';
+import { CartService } from '../cart/cart.service';
+import { InventoryService } from '../inventory/inventory.service';
+import { OrdersService } from '../orders/orders.service';
+import { ProductsService } from '../products/products.service';
+import type {
+  AiTurnContext,
+  CommerceToolName,
+  ToolDefinition,
+} from './ai.types';
+
+const UNAVAILABLE = {
+  available: false as const,
+  message:
+    'That is not ready yet 🚧 Hang tight, we are still building it. Want help with products or your cart instead?',
+};
+
+@Injectable()
+export class CommerceToolsService {
+  constructor(
+    private readonly products: ProductsService,
+    private readonly inventory: InventoryService,
+    private readonly cart: CartService,
+    private readonly orders: OrdersService,
+    private readonly prisma: PrismaService,
+  ) {}
+
+  definitions(): ToolDefinition[] {
+    return [
+      {
+        name: 'searchProducts',
+        description: 'Search active products for this business by free text.',
+        parameters: {
+          type: 'object',
+          properties: { query: { type: 'string' } },
+        },
+      },
+      {
+        name: 'getProductDetails',
+        description: 'Get one product by id.',
+        parameters: {
+          type: 'object',
+          properties: { productId: { type: 'string' } },
+          required: ['productId'],
+        },
+      },
+      {
+        name: 'checkInventory',
+        description: 'Check available/reserved/sold stock for a product.',
+        parameters: {
+          type: 'object',
+          properties: { productId: { type: 'string' } },
+          required: ['productId'],
+        },
+      },
+      {
+        name: 'getCart',
+        description: 'Get the customer cart for this business.',
+        parameters: { type: 'object', properties: {} },
+      },
+      {
+        name: 'addToCart',
+        description: 'Add a product quantity to the cart.',
+        parameters: {
+          type: 'object',
+          properties: {
+            productId: { type: 'string' },
+            quantity: { type: 'integer', minimum: 1 },
+          },
+          required: ['productId', 'quantity'],
+        },
+      },
+      {
+        name: 'removeFromCart',
+        description: 'Remove a product from the cart.',
+        parameters: {
+          type: 'object',
+          properties: { productId: { type: 'string' } },
+          required: ['productId'],
+        },
+      },
+      {
+        name: 'updateCartQuantity',
+        description: 'Set the quantity of a cart line.',
+        parameters: {
+          type: 'object',
+          properties: {
+            productId: { type: 'string' },
+            quantity: { type: 'integer', minimum: 1 },
+          },
+          required: ['productId', 'quantity'],
+        },
+      },
+      {
+        name: 'createOrder',
+        description: 'Checkout the cart into an awaiting-payment order.',
+        parameters: {
+          type: 'object',
+          properties: {
+            deliveryAddress: { type: 'string' },
+          },
+        },
+      },
+      {
+        name: 'getOrderStatus',
+        description:
+          'Get the latest order for the customer, or a specific order id.',
+        parameters: {
+          type: 'object',
+          properties: { orderId: { type: 'string' } },
+        },
+      },
+      {
+        name: 'getDeliveryStatus',
+        description: 'Delivery tracking (not available yet).',
+        parameters: {
+          type: 'object',
+          properties: { orderId: { type: 'string' } },
+        },
+      },
+      {
+        name: 'cancelOrder',
+        description: 'Cancel an order (not available yet).',
+        parameters: {
+          type: 'object',
+          properties: { orderId: { type: 'string' } },
+          required: ['orderId'],
+        },
+      },
+      {
+        name: 'requestHumanSupport',
+        description: 'Hand the conversation to a human and pause automation.',
+        parameters: { type: 'object', properties: {} },
+      },
+    ];
+  }
+
+  async execute(
+    name: string,
+    args: unknown,
+    ctx: AiTurnContext,
+  ): Promise<unknown> {
+    try {
+      return await this.dispatch(name as CommerceToolName, args, ctx);
+    } catch (error) {
+      return { error: this.formatError(error) };
+    }
+  }
+
+  private async dispatch(
+    name: CommerceToolName,
+    args: unknown,
+    ctx: AiTurnContext,
+  ): Promise<unknown> {
+    const obj =
+      args !== null && typeof args === 'object'
+        ? (args as Record<string, unknown>)
+        : {};
+
+    switch (name) {
+      case 'searchProducts': {
+        const query = typeof obj.query === 'string' ? obj.query : undefined;
+        const products = await this.products.search({
+          businessId: ctx.businessId,
+          query,
+        });
+        return {
+          products: products.map((p) => ({
+            id: p.id,
+            name: p.name,
+            priceCents: p.priceCents,
+            currency: p.currency,
+            available: p.inventory?.available ?? 0,
+          })),
+        };
+      }
+      case 'getProductDetails': {
+        const productId = requireString(obj, 'productId');
+        const product = await this.products.get(ctx.businessId, productId);
+        return {
+          id: product.id,
+          name: product.name,
+          description: product.description,
+          priceCents: product.priceCents,
+          currency: product.currency,
+          available: product.inventory?.available ?? 0,
+        };
+      }
+      case 'checkInventory': {
+        const productId = requireString(obj, 'productId');
+        const inv = await this.inventory.getByProduct(
+          ctx.businessId,
+          productId,
+        );
+        return {
+          productId,
+          available: inv.available,
+          reserved: inv.reserved,
+          sold: inv.sold,
+        };
+      }
+      case 'getCart': {
+        const cart = await this.cart.get(ctx.businessId, ctx.customerId);
+        return summarizeCart(cart);
+      }
+      case 'addToCart': {
+        const productId = requireString(obj, 'productId');
+        const quantity = requirePositiveInt(obj, 'quantity');
+        const cart = await this.cart.addItem(ctx.businessId, {
+          customerId: ctx.customerId,
+          productId,
+          quantity,
+        });
+        return summarizeCart(cart);
+      }
+      case 'removeFromCart': {
+        const productId = requireString(obj, 'productId');
+        const cart = await this.cart.removeItem(
+          ctx.businessId,
+          ctx.customerId,
+          productId,
+        );
+        return summarizeCart(cart);
+      }
+      case 'updateCartQuantity': {
+        const productId = requireString(obj, 'productId');
+        const quantity = requirePositiveInt(obj, 'quantity');
+        const cart = await this.cart.updateItem(ctx.businessId, productId, {
+          customerId: ctx.customerId,
+          quantity,
+        });
+        return summarizeCart(cart);
+      }
+      case 'createOrder': {
+        const deliveryAddress =
+          typeof obj.deliveryAddress === 'string'
+            ? obj.deliveryAddress
+            : undefined;
+        const order = await this.orders.checkout(ctx.businessId, {
+          customerId: ctx.customerId,
+          idempotencyKey: `wa:${ctx.inboundMessageId}`,
+          deliveryAddress,
+        });
+        return {
+          orderId: order.id,
+          status: order.status,
+          paymentStatus: order.paymentStatus,
+          totalCents: order.totalCents,
+          currency: order.currency,
+          launchUrl:
+            order.payment !== null && order.payment !== undefined
+              ? order.payment.launchUrl
+              : null,
+          paymentExpiresAt:
+            order.payment !== null && order.payment !== undefined
+              ? order.payment.expiresAt
+              : null,
+        };
+      }
+      case 'getOrderStatus': {
+        const orderId =
+          typeof obj.orderId === 'string' && obj.orderId.length > 0
+            ? obj.orderId
+            : undefined;
+        const order = await this.orders.getForCustomer(
+          ctx.businessId,
+          ctx.customerId,
+          orderId,
+        );
+        return {
+          orderId: order.id,
+          status: order.status,
+          paymentStatus: order.paymentStatus,
+          totalCents: order.totalCents,
+          currency: order.currency,
+          itemCount: order.items.length,
+          launchUrl: order.payment?.launchUrl ?? null,
+        };
+      }
+      case 'getDeliveryStatus':
+        return UNAVAILABLE;
+      case 'cancelOrder':
+        return UNAVAILABLE;
+      case 'requestHumanSupport': {
+        await this.prisma.conversation.update({
+          where: { id: ctx.conversationId },
+          data: { status: ConversationStatus.HANDED_OFF },
+        });
+        return {
+          handedOff: true,
+          message:
+            'All set 🙌 Someone from the team will jump in and chat with you soon.',
+        };
+      }
+      default:
+        return { error: `Unknown tool: ${String(name)}` };
+    }
+  }
+
+  private formatError(error: unknown): string {
+    if (error instanceof HttpException) {
+      const response = error.getResponse();
+      if (typeof response === 'string') {
+        return response;
+      }
+      if (
+        typeof response === 'object' &&
+        response !== null &&
+        'message' in response
+      ) {
+        const message = (response as { message: unknown }).message;
+        if (typeof message === 'string') {
+          return message;
+        }
+        if (Array.isArray(message)) {
+          return message.map(String).join('; ');
+        }
+      }
+      return error.message;
+    }
+    if (isDomainError(error)) {
+      return error.message;
+    }
+    if (error instanceof Error) {
+      return error.message;
+    }
+    return 'Tool execution failed.';
+  }
+}
+
+function requireString(obj: Record<string, unknown>, key: string): string {
+  const value = obj[key];
+  if (typeof value !== 'string' || value.length === 0) {
+    throw new HttpException(`Missing or invalid ${key}.`, 400);
+  }
+  return value;
+}
+
+function requirePositiveInt(obj: Record<string, unknown>, key: string): number {
+  const value = obj[key];
+  const n = typeof value === 'number' ? value : Number(value);
+  if (!Number.isInteger(n) || n < 1) {
+    throw new HttpException(`Missing or invalid ${key}.`, 400);
+  }
+  return n;
+}
+
+function summarizeCart(cart: {
+  id: string;
+  items: Array<{
+    quantity: number;
+    productId: string;
+    product: { name: string; priceCents: number; currency: string };
+  }>;
+}) {
+  return {
+    cartId: cart.id,
+    items: cart.items.map((item) => ({
+      productId: item.productId,
+      name: item.product.name,
+      quantity: item.quantity,
+      priceCents: item.product.priceCents,
+      currency: item.product.currency,
+    })),
+    itemCount: cart.items.length,
+  };
+}

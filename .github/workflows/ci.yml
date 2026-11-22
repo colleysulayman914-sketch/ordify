@@ -84,6 +84,20 @@ jobs:
       WHATSAPP_APP_SECRET: ci-whatsapp-app-secret-for-tests!!
       WHATSAPP_ACCESS_TOKEN: test-mock-token
       WHATSAPP_API_VERSION: v21.0
+      AI_PROVIDER: mock
+      AI_MAX_TOOL_ROUNDS: 5
+      MODEM_SECRET_KEY: test-mock-token
+      MODEM_WEBHOOK_SECRET: ci-modem-webhook-secret-for-tests!!
+      MODEM_API_BASE_URL: https://api.modempay.com
+      WEB_APP_URL: http://localhost:3001
+      PAYMENT_SESSION_TTL_MINUTES: 30
+      SUBSCRIPTION_PRICE_CENTS: 99900
+      SUBSCRIPTION_ANNUAL_PRICE_CENTS: 1198800
+      SUBSCRIPTION_CURRENCY: GMD
+      SUBSCRIPTION_TRIAL_DAYS: 7
+      SUBSCRIPTION_PERIOD_DAYS: 30
+      SUBSCRIPTION_ANNUAL_PERIOD_DAYS: 365
+      SUBSCRIPTION_CHECKOUT_TTL_MINUTES: 60
 
     steps:
       - uses: actions/checkout@v7
@@ -209,7 +223,7 @@ jobs:
       # Exits 2 when the two disagree, which fails the step.
       - name: Schema matches the migrations
         run: |
-          pnpm exec prisma migrate diff \
+          pnpm --filter commerce_api exec prisma migrate diff \
             --from-config-datasource \
             --to-schema ./prisma/schema.prisma \
             --exit-code
