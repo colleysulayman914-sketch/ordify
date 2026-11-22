@@ -32,6 +32,52 @@ export async function createBusiness(
   redirect(`/businesses/${business.id}/whatsapp`);
 }
 
+export type UpdateProfileState = { error: string | null; saved: boolean };
+
+export async function updateShopProfile(
+  businessId: string,
+  _prev: UpdateProfileState,
+  formData: FormData,
+): Promise<UpdateProfileState> {
+  const text = (name: string) => String(formData.get(name) ?? '');
+  let faqs: unknown = [];
+  try {
+    faqs = JSON.parse(text('faqs') || '[]');
+  } catch {
+    return { error: 'Could not read the FAQs. Please try again.', saved: false };
+  }
+
+  try {
+    await apiFetch<Business>(`/businesses/${businessId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        description: text('description'),
+        address: text('address'),
+        landmark: text('landmark'),
+        deliveryInfo: text('deliveryInfo'),
+        acceptedPayments: formData.getAll('acceptedPayments').map(String),
+        policies: text('policies'),
+        languages: formData.getAll('languages').map(String),
+        faqs,
+      }),
+    });
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return {
+        error:
+          error.status === 403
+            ? 'Only the shop owner can change the shop profile.'
+            : error.message,
+        saved: false,
+      };
+    }
+    throw error;
+  }
+  revalidatePath(`/businesses/${businessId}`);
+  revalidatePath(`/businesses/${businessId}/profile`);
+  return { error: null, saved: true };
+}
+
 export type UpdateCategoryState = { error: string | null; saved: boolean };
 
 export async function updateBusinessCategory(

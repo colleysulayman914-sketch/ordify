@@ -1,5 +1,6 @@
 export const dashboardLinks = [
   { href: '', label: 'Overview', icon: 'overview' },
+  { href: '/profile', label: 'Shop profile', icon: 'profile' },
   { href: '/inbox', label: 'Inbox', icon: 'inbox' },
   { href: '/products', label: 'Products', icon: 'products' },
   { href: '/categories', label: 'Categories', icon: 'categories' },

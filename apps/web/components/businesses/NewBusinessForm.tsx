@@ -1,20 +1,45 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useEffect, useState } from 'react';
 import {
   createBusiness,
   type CreateBusinessState,
 } from '@/lib/actions/businesses';
 import { keepValuesOnSubmit } from '@/lib/forms';
 import { BUSINESS_CATEGORY_GROUPS } from '@/lib/business-categories';
+import {
+  clearPendingBusinessName,
+  readPendingBusinessName,
+  slugify,
+} from '@/lib/pending-business';
 
 const initial: CreateBusinessState = { error: null };
 
 export function NewBusinessForm() {
   const [state, action, pending] = useActionState(createBusiness, initial);
+  const [name, setName] = useState('');
+  const [slug, setSlug] = useState('');
+  // Follow the name until the owner edits the link name themselves.
+  const [slugEdited, setSlugEdited] = useState(false);
+
+  useEffect(() => {
+    const fromSignup = readPendingBusinessName();
+    if (fromSignup.length > 0) {
+      setName(fromSignup);
+      setSlug(slugify(fromSignup));
+    }
+  }, []);
+
+  const submit = keepValuesOnSubmit(action);
 
   return (
-    <form onSubmit={keepValuesOnSubmit(action)} className="admin-panel">
+    <form
+      onSubmit={(event) => {
+        clearPendingBusinessName();
+        submit(event);
+      }}
+      className="admin-panel"
+    >
       <div className="admin-panel__head">
         <h2 className="admin-panel__title">Business details</h2>
       </div>
@@ -26,7 +51,18 @@ export function NewBusinessForm() {
           <label className="label" htmlFor="name">
             Business name
           </label>
-          <input className="input" id="name" name="name" required />
+          <input
+            className="input"
+            id="name"
+            name="name"
+            required
+            minLength={2}
+            value={name}
+            onChange={(event) => {
+              setName(event.target.value);
+              if (!slugEdited) setSlug(slugify(event.target.value));
+            }}
+          />
         </div>
         <div>
           <label className="label" htmlFor="category">
@@ -58,7 +94,7 @@ export function NewBusinessForm() {
         </div>
         <div>
           <label className="label" htmlFor="slug">
-            Slug
+            Short link name
           </label>
           <input
             className="input"
@@ -67,9 +103,15 @@ export function NewBusinessForm() {
             pattern="^[a-z0-9]+(?:-[a-z0-9]+)*$"
             placeholder="my-shop"
             required
+            value={slug}
+            onChange={(event) => {
+              setSlugEdited(true);
+              setSlug(event.target.value.toLowerCase());
+            }}
           />
           <p className="admin-muted whatsapp-connect__hint">
-            Lowercase letters, numbers, and hyphens only.
+            Filled in from the business name. Lowercase letters, numbers and
+            hyphens only.
           </p>
         </div>
         <div>

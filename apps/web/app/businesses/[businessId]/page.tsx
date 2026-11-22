@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { PageHeader } from '@/components/dashboard/PageHeader';
 import { SubscriptionBanner } from '@/components/dashboard/SubscriptionBanner';
 import { BusinessCategoryForm } from '@/components/businesses/BusinessCategoryForm';
+import { profileCompleteness } from '@/lib/shop-profile';
 import { apiFetch } from '@/lib/api';
 import type { Business, Category, ProductListResponse } from '@/lib/types';
 
@@ -116,6 +117,16 @@ export default async function BusinessHomePage({ params }: PageProps) {
                         : 'Not connected · Connect'}
                     </Link>
                   )}
+                </p>
+              </div>
+              <div>
+                <p className="admin-summary__label">Shop profile</p>
+                <p className="admin-summary__value">
+                  <Link href={`/businesses/${businessId}/profile`}>
+                    {profileCompleteness(business.profile) === 100
+                      ? 'Complete · Edit'
+                      : `${profileCompleteness(business.profile)}% complete · Fill in`}
+                  </Link>
                 </p>
               </div>
               <div>
