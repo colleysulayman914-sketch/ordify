@@ -11,7 +11,7 @@ export function startupBanner(config: AppConfig): readonly string[] {
     '',
     `    environment  : ${config.NODE_ENV}`,
     `    database     : ${describeDatabase(config.DATABASE_URL)}`,
-    `    redis        : ${config.REDIS_HOST}:${String(config.REDIS_PORT)}`,
+    `    redis        : ${describeRedis(config)}`,
     `    port         : ${String(config.PORT)}`,
     `    log level    : ${config.LOG_LEVEL}`,
     RULE,
@@ -29,6 +29,20 @@ export function logStartupBanner(
 }
 
 const RULE = '  ' + '─'.repeat(64);
+
+/** host:port only; never print credentials from REDIS_URL. */
+function describeRedis(config: AppConfig): string {
+  if (config.REDIS_URL === undefined) {
+    return `${String(config.REDIS_HOST)}:${String(config.REDIS_PORT)}`;
+  }
+  try {
+    const parsed = new URL(config.REDIS_URL);
+    const tls = parsed.protocol === 'rediss:' ? ' (TLS)' : '';
+    return `${parsed.hostname}:${parsed.port || '6379'}${tls}`;
+  } catch {
+    return '(unparseable)';
+  }
+}
 
 function describeDatabase(url: string): string {
   try {

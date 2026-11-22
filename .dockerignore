@@ -1,0 +1,19 @@
+# Keep the Docker build context small and free of secrets.
+.git
+.github
+.idea
+.husky
+**/node_modules
+**/dist
+**/coverage
+apps/web/.next
+apps/api/src/generated
+
+# Never send environment files into an image.
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.local.example
+
+*.log
+docs
