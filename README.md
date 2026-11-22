@@ -63,7 +63,7 @@ Platform admin can list all businesses: `GET /v1/admin/businesses`.
 
 Webhook: `GET|POST /v1/whatsapp/webhook` (Meta Cloud API). Set optional `WHATSAPP_*` vars in `apps/api/.env` (see `apps/api/.env.example`). Map each business with `whatsappPhoneNumberId` (seed via `SEED_WHATSAPP_PHONE_NUMBER_ID`).
 
-Inbound texts create customer + conversation + message, then the AI orchestrator replies via tools (catalogue, cart, checkout, order status, human hand-off). Default `AI_PROVIDER=mock` needs no API key (keyword/commands for local + CI). The `openai` slot is reserved for a later integration PR — see `apps/api/.env.example`.
+Inbound texts create customer + conversation + message, then the AI orchestrator replies via tools (catalogue, cart, checkout, order status, human hand-off). Default `AI_PROVIDER=mock` needs no API key (keyword/commands for local + CI). Set `AI_PROVIDER=anthropic` and `ANTHROPIC_API_KEY` to reply with Claude (default model `claude-haiku-5-5`, override with `ANTHROPIC_MODEL`) — see `apps/api/.env.example`.
 
 ## Modem Pay
 

@@ -1,3 +1,4 @@
+import Anthropic from '@anthropic-ai/sdk';
 import { Module } from '@nestjs/common';
 import { APP_CONFIG, type AppConfig } from '../../common/config';
 import { PrismaModule } from '../../common/prisma';
@@ -8,8 +9,11 @@ import { ProductsModule } from '../products/products.module';
 import { AiOrchestrator } from './ai.orchestrator';
 import { CommerceToolsService } from './ai.tools';
 import { AI_PROVIDER, type AiProvider } from './ai.types';
+import {
+  ANTHROPIC_CLIENT,
+  AnthropicProvider,
+} from './providers/anthropic.provider';
 import { MockAiProvider } from './providers/mock.provider';
-import { OpenAiProvider } from './providers/openai.provider';
 
 @Module({
   imports: [
@@ -22,18 +26,26 @@ import { OpenAiProvider } from './providers/openai.provider';
   providers: [
     CommerceToolsService,
     MockAiProvider,
-    OpenAiProvider,
+    {
+      provide: ANTHROPIC_CLIENT,
+      inject: [APP_CONFIG],
+      // Constructed lazily on first request, so a missing key only matters
+      // when AI_PROVIDER=anthropic (the orchestrator checks that first).
+      useFactory: (config: AppConfig): Anthropic =>
+        new Anthropic({ apiKey: config.ANTHROPIC_API_KEY ?? null }),
+    },
+    AnthropicProvider,
     {
       provide: AI_PROVIDER,
-      inject: [APP_CONFIG, MockAiProvider, OpenAiProvider],
+      inject: [APP_CONFIG, MockAiProvider, AnthropicProvider],
       useFactory: (
         config: AppConfig,
         mock: MockAiProvider,
-        openai: OpenAiProvider,
+        anthropic: AnthropicProvider,
       ): AiProvider => {
         switch (config.AI_PROVIDER) {
-          case 'openai':
-            return openai;
+          case 'anthropic':
+            return anthropic;
           case 'mock':
           default:
             return mock;

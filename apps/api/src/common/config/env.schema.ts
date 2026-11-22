@@ -51,11 +51,12 @@ export const envSchema = z.object({
   WHATSAPP_ACCESS_TOKEN: optionalText,
   WHATSAPP_API_VERSION: z.string().min(1).default('v21.0'),
 
-  // AI — mock by default; OpenAI key reserved for a later integration.
-  AI_PROVIDER: z.enum(['mock', 'openai']).default('mock'),
+  // AI — mock by default; set AI_PROVIDER=anthropic + ANTHROPIC_API_KEY for Claude.
+  AI_PROVIDER: z.enum(['mock', 'anthropic']).default('mock'),
   AI_MAX_TOOL_ROUNDS: z.coerce.number().int().positive().default(5),
-  OPENAI_API_KEY: optionalText,
-  OPENAI_MODEL: z.string().min(1).default('gpt-4o-mini'),
+  ANTHROPIC_API_KEY: optionalText,
+  ANTHROPIC_MODEL: z.string().min(1).default('claude-haiku-5-5'),
+  ANTHROPIC_EFFORT: z.enum(['low', 'medium', 'high']).default('low'),
 
   // Modem Pay — mock when MODEM_SECRET_KEY=test-mock-token. Amounts are dalasis.
   MODEM_SECRET_KEY: optionalText,

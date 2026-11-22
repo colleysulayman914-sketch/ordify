@@ -46,7 +46,7 @@ describe('AiOrchestrator', () => {
           useValue: {
             AI_PROVIDER: 'mock',
             AI_MAX_TOOL_ROUNDS: 5,
-            OPENAI_API_KEY: undefined,
+            ANTHROPIC_API_KEY: undefined,
           },
         },
       ],
