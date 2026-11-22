@@ -49,6 +49,7 @@ describe('Platform subscriptions (e2e)', () => {
       .send({
         name: 'Sub Shop',
         slug: `sub-shop-${Date.now()}`,
+        category: 'GROCERIES',
         ...uniqueWhatsAppNumber(),
       })
       .expect(201);

@@ -218,7 +218,15 @@ export default async function ProductsPage({ params, searchParams }: PageProps) 
                         ? (categoryMap.get(product.categoryId) ?? '—')
                         : '—'}
                     </td>
-                    <td>{formatPrice(product.priceCents, product.currency)}</td>
+                    <td>
+                      {formatPrice(product.priceCents, product.currency)}
+                      {product.minPriceCents !== null &&
+                      product.minPriceCents < product.priceCents ? (
+                        <div className="admin-muted products-table__last-price">
+                          Last {formatPrice(product.minPriceCents, product.currency)}
+                        </div>
+                      ) : null}
+                    </td>
                     <td>{product.inventory?.available ?? 0}</td>
                     <td>{formatDate(product.createdAt)}</td>
                     <td>

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { PageHeader } from '@/components/dashboard/PageHeader';
 import { SubscriptionBanner } from '@/components/dashboard/SubscriptionBanner';
+import { BusinessCategoryForm } from '@/components/businesses/BusinessCategoryForm';
 import { apiFetch } from '@/lib/api';
 import type { Business, Category, ProductListResponse } from '@/lib/types';
 
@@ -116,6 +117,13 @@ export default async function BusinessHomePage({ params }: PageProps) {
               <div>
                 <p className="admin-summary__label">Slug</p>
                 <p className="admin-summary__value">{business.slug}</p>
+              </div>
+              <div>
+                <p className="admin-summary__label">Category</p>
+                <BusinessCategoryForm
+                  businessId={businessId}
+                  category={business.category}
+                />
               </div>
               <div>
                 <p className="admin-summary__label">WhatsApp</p>

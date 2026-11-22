@@ -18,6 +18,7 @@ export type Business = {
   id: string;
   name: string;
   slug: string;
+  category: string;
   whatsappPhoneNumberId: string | null;
   /** Formatted for display, e.g. "+220 765 4321". */
   whatsappPhoneNumber: string | null;
@@ -57,7 +58,10 @@ export type Product = {
   name: string;
   description: string | null;
   sku: string | null;
+  /** First price: what customers see. */
   priceCents: number;
+  /** Last price: lowest accepted when bargaining. Null = fixed price. */
+  minPriceCents: number | null;
   currency: string;
   imageUrl: string | null;
   active: boolean;

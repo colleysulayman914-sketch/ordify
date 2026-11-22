@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import {
   BillingInterval,
+  type BusinessCategory,
   BusinessRole,
   PlatformRole,
   Prisma,
@@ -55,6 +56,7 @@ export class BusinessesService {
             id: newId(),
             name: dto.name,
             slug: dto.slug,
+            category: dto.category,
             whatsappCountryCode: phone.countryCode,
             whatsappPhoneNumber: phone.fullNumber,
           },
@@ -156,7 +158,10 @@ export class BusinessesService {
 
     return this.prisma.business.update({
       where: { id: businessId },
-      data: dto.name !== undefined ? { name: dto.name } : {},
+      data: {
+        ...(dto.name !== undefined ? { name: dto.name } : {}),
+        ...(dto.category !== undefined ? { category: dto.category } : {}),
+      },
     });
   }
 
@@ -164,6 +169,7 @@ export class BusinessesService {
     id: string;
     name: string;
     slug: string;
+    category: BusinessCategory;
     whatsappPhoneNumberId: string | null;
     whatsappCountryCode: string | null;
     whatsappPhoneNumber: string | null;
@@ -187,6 +193,7 @@ export class BusinessesService {
       id: business.id,
       name: business.name,
       slug: business.slug,
+      category: business.category,
       whatsappPhoneNumberId: business.whatsappPhoneNumberId,
       whatsappPhoneNumber: formatWhatsAppPhone(
         business.whatsappCountryCode,

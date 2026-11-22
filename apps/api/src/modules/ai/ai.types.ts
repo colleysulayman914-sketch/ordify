@@ -44,6 +44,7 @@ export interface AiTurnContext {
 export const COMMERCE_TOOL_NAMES = [
   'searchProducts',
   'getProductDetails',
+  'negotiatePrice',
   'checkInventory',
   'getCart',
   'addToCart',

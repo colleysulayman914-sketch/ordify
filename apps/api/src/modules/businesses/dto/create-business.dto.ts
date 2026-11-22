@@ -1,9 +1,19 @@
-import { IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import {
+  IsEnum,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
+import { BusinessCategory } from '../../../generated/prisma/client';
 
 export class CreateBusinessDto {
   @IsString()
   @MinLength(2)
   name!: string;
+
+  @IsEnum(BusinessCategory, { message: 'Choose a business category.' })
+  category!: BusinessCategory;
 
   @IsString()
   @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, {
