@@ -1550,3 +1550,65 @@ a.admin-sidebar__section-link:hover,
     flex-shrink: 0;
   }
 }
+
+/* WhatsApp connect page */
+.whatsapp-connect {
+  display: grid;
+  gap: 16px;
+}
+
+.whatsapp-connect__number {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.whatsapp-connect__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.whatsapp-connect__verify {
+  display: grid;
+  gap: 6px;
+}
+
+.whatsapp-connect__code {
+  max-width: 160px;
+  letter-spacing: 0.3em;
+  font-variant-numeric: tabular-nums;
+}
+
+.whatsapp-connect__intro {
+  margin: 0 0 16px;
+}
+
+.whatsapp-connect__hint {
+  margin-top: 0.35rem;
+  font-size: 12px;
+}
+
+.whatsapp-connect__full {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.whatsapp-connect__error {
+  flex-basis: 100%;
+  margin: 0 0 8px;
+  color: #c0392b;
+  font-size: 13px;
+}
+
+.new-business__phone {
+  display: flex;
+  gap: 8px;
+}
+
+.new-business__country {
+  flex: 0 0 88px;
+}

@@ -9,6 +9,7 @@ import { PrismaService } from './../src/common/prisma';
 import { PaymentsService } from './../src/modules/payments/payments.service';
 import { signModemWebhook } from './../src/modules/payments/modem.signature';
 import { activateSubscriptionForBusiness } from './helpers/activate-subscription';
+import { uniqueWhatsAppNumber } from './helpers/whatsapp-number';
 
 const WEBHOOK_SECRET =
   process.env.MODEM_WEBHOOK_SECRET ?? 'ci-modem-webhook-secret-for-tests!!';
@@ -54,6 +55,7 @@ describe('Modem Pay payments (e2e)', () => {
       .send({
         name: 'Wave Shop',
         slug: `wave-shop-${Date.now()}`,
+        ...uniqueWhatsAppNumber(),
       })
       .expect(201);
     businessId = business.body.id as string;

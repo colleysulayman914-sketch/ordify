@@ -50,6 +50,12 @@ export const envSchema = z.object({
   WHATSAPP_APP_SECRET: optionalText,
   WHATSAPP_ACCESS_TOKEN: optionalText,
   WHATSAPP_API_VERSION: z.string().min(1).default('v21.0'),
+  // Ordify's WhatsApp Business Account: shop numbers are added and registered here.
+  WHATSAPP_BUSINESS_ACCOUNT_ID: optionalText,
+  // 6-digit two-step PIN Meta requires when registering a number.
+  WHATSAPP_TWO_STEP_PIN: optionalWith(
+    z.string().regex(/^\d{6}$/, 'WHATSAPP_TWO_STEP_PIN must be 6 digits'),
+  ),
 
   // AI — mock by default; set AI_PROVIDER=anthropic + ANTHROPIC_API_KEY for Claude.
   AI_PROVIDER: z.enum(['mock', 'anthropic']).default('mock'),

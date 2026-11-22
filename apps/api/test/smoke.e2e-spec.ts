@@ -12,6 +12,7 @@ import {
   SYSTEM_QUEUE,
 } from './../src/common/queue';
 import { activateSubscriptionForBusiness } from './helpers/activate-subscription';
+import { uniqueWhatsAppNumber } from './helpers/whatsapp-number';
 
 const WEBHOOK_SECRET =
   process.env.MODEM_WEBHOOK_SECRET ?? 'ci-modem-webhook-secret-for-tests!!';
@@ -112,7 +113,11 @@ describe('Smoke (e2e)', () => {
     const res = await request(app.getHttpServer())
       .post('/v1/businesses')
       .set('Authorization', `Bearer ${accessToken}`)
-      .send({ name: 'Smoke Shop', slug: `smoke-shop-${Date.now()}` })
+      .send({
+        name: 'Smoke Shop',
+        slug: `smoke-shop-${Date.now()}`,
+        ...uniqueWhatsAppNumber(),
+      })
       .expect(201);
 
     expect(res.body.id).toEqual(expect.any(String));

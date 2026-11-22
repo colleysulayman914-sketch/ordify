@@ -120,7 +120,15 @@ export default async function BusinessHomePage({ params }: PageProps) {
               <div>
                 <p className="admin-summary__label">WhatsApp</p>
                 <p className="admin-summary__value">
-                  {business.whatsappPhoneNumberId ?? 'Not connected'}
+                  {business.whatsappStatus === 'CONNECTED' ? (
+                    `${business.whatsappPhoneNumber ?? 'Connected'} · Connected`
+                  ) : (
+                    <Link href={`/businesses/${businessId}/whatsapp`}>
+                      {business.whatsappStatus === 'CODE_SENT'
+                        ? 'Enter your code to connect'
+                        : 'Not connected · Connect'}
+                    </Link>
+                  )}
                 </p>
               </div>
               <div>
