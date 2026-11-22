@@ -10,7 +10,6 @@ import { businessPromptContext } from '../businesses/business-categories';
 import { CommerceToolsService } from './ai.tools';
 import {
   AI_PROVIDER,
-  HANDED_OFF_CUSTOMER_REPLY,
   PROVIDER_UNAVAILABLE_REPLY,
   type AiChatMessage,
   type AiProvider,
@@ -40,6 +39,8 @@ export interface AiOrchestratorResult {
   replyText: string;
   provider: string;
   skippedAi: boolean;
+  /** True when nothing should be sent, e.g. staff have taken the chat over. */
+  silent?: boolean;
 }
 
 @Injectable()
@@ -74,11 +75,13 @@ export class AiOrchestrator {
       };
     }
 
+    // Staff have the chat: the AI stays out of it until they hand it back.
     if (conversation.status === ConversationStatus.HANDED_OFF) {
       return {
-        replyText: HANDED_OFF_CUSTOMER_REPLY,
+        replyText: '',
         provider: this.provider.name,
         skippedAi: true,
+        silent: true,
       };
     }
 

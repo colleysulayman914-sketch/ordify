@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { deleteProduct } from '@/lib/actions/products';
 import { PageHeader } from '@/components/dashboard/PageHeader';
 import { AddProductModal } from '@/components/products/AddProductModal';
+import { EditProductModal } from '@/components/products/EditProductModal';
 import { apiFetch } from '@/lib/api';
 import { requireActiveSubscription } from '@/lib/subscription-guard';
 import type { Category, ProductListResponse } from '@/lib/types';
@@ -240,7 +241,12 @@ export default async function ProductsPage({ params, searchParams }: PageProps) 
                         {product.active ? 'Approved' : 'Not Published'}
                       </span>
                     </td>
-                    <td>
+                    <td className="products-table__actions-cell">
+                      <EditProductModal
+                        businessId={businessId}
+                        product={product}
+                        categories={categories}
+                      />
                       <form
                         action={deleteProduct.bind(null, businessId, product.id)}
                         className="products-table__actions"

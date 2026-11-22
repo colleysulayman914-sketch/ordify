@@ -5,6 +5,7 @@ import {
   createBusiness,
   type CreateBusinessState,
 } from '@/lib/actions/businesses';
+import { keepValuesOnSubmit } from '@/lib/forms';
 import { BUSINESS_CATEGORY_GROUPS } from '@/lib/business-categories';
 
 const initial: CreateBusinessState = { error: null };
@@ -13,18 +14,31 @@ export function NewBusinessForm() {
   const [state, action, pending] = useActionState(createBusiness, initial);
 
   return (
-    <form action={action} className="admin-panel">
+    <form onSubmit={keepValuesOnSubmit(action)} className="admin-panel">
       <div className="admin-panel__head">
         <h2 className="admin-panel__title">Business details</h2>
       </div>
-      <div className="admin-panel__body" style={{ display: 'grid', gap: '1rem' }}>
+      <div
+        className="admin-panel__body"
+        style={{ display: 'grid', gap: '1rem' }}
+      >
         <div>
-          <label className="label" htmlFor="name">Business name</label>
+          <label className="label" htmlFor="name">
+            Business name
+          </label>
           <input className="input" id="name" name="name" required />
         </div>
         <div>
-          <label className="label" htmlFor="category">What kind of business is it?</label>
-          <select className="input" id="category" name="category" required defaultValue="">
+          <label className="label" htmlFor="category">
+            What kind of business is it?
+          </label>
+          <select
+            className="input"
+            id="category"
+            name="category"
+            required
+            defaultValue=""
+          >
             <option value="" disabled>
               Choose a category
             </option>
@@ -43,7 +57,9 @@ export function NewBusinessForm() {
           </p>
         </div>
         <div>
-          <label className="label" htmlFor="slug">Slug</label>
+          <label className="label" htmlFor="slug">
+            Slug
+          </label>
           <input
             className="input"
             id="slug"
@@ -81,8 +97,8 @@ export function NewBusinessForm() {
           </div>
           <p className="admin-muted whatsapp-connect__hint">
             Customers will message your shop on this number. Use a number that
-            isn&apos;t signed in on the WhatsApp app. We&apos;ll text it a
-            code next to confirm it&apos;s yours.
+            isn&apos;t signed in on the WhatsApp app. We&apos;ll text it a code
+            next to confirm it&apos;s yours.
           </p>
         </div>
         <div>

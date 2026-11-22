@@ -86,13 +86,13 @@ export const BUSINESS_CATEGORIES: Record<
 };
 
 /**
- * Business-specific lines for the AI system prompt. Stable per business, so
- * prompt caching still works across that business's conversations.
+ * Business-specific lines for the AI system prompt. Stable per business and
+ * day, so prompt caching still works across that business's conversations.
  */
-export function businessPromptContext(business: {
-  name: string;
-  category: BusinessCategory;
-}): string {
+export function businessPromptContext(
+  business: { name: string; category: BusinessCategory },
+  now: Date = new Date(),
+): string {
   const info = BUSINESS_CATEGORIES[business.category];
   const lines = [
     business.category === BusinessCategory.OTHER
@@ -102,9 +102,20 @@ export function businessPromptContext(business: {
   if (info.aiHint.length > 0) lines.push(info.aiHint);
   if (info.kind === 'SERVICES') {
     lines.push(
-      'This business mainly offers services. Use the catalogue tools to look up services and prices.',
-      'Booking appointments in chat is not available yet: if the customer wants to book, ask for their preferred day and time, then call requestHumanSupport so the team can confirm it.',
+      `Today is ${todayInGambia(now)} (Gambia time). All times are Gambia time.`,
+      'This business takes appointments. Use listServices for services and prices, checkAvailability for free times, and bookAppointment to book. Agree the service, day and time with the customer before booking, offer a few free times rather than all of them, and never invent availability. If nothing suits them or they need something unusual, call requestHumanSupport.',
     );
   }
   return lines.join('\n');
+}
+
+/** e.g. "Tuesday 24 November 2026". Gambia is UTC+0 all year. */
+function todayInGambia(now: Date): string {
+  return now.toLocaleDateString('en-GB', {
+    timeZone: 'Africa/Banjul',
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
 }

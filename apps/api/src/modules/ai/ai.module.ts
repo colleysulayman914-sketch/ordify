@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { Module } from '@nestjs/common';
 import { APP_CONFIG, type AppConfig } from '../../common/config';
 import { PrismaModule } from '../../common/prisma';
+import { BookingsModule } from '../bookings/bookings.module';
 import { CartModule } from '../cart/cart.module';
 import { InventoryModule } from '../inventory/inventory.module';
 import { OrdersModule } from '../orders/orders.module';
@@ -22,6 +23,7 @@ import { MockAiProvider } from './providers/mock.provider';
     InventoryModule,
     CartModule,
     OrdersModule,
+    BookingsModule,
   ],
   providers: [
     CommerceToolsService,

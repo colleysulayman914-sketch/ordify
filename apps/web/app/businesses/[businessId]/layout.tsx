@@ -1,7 +1,8 @@
 import { AdminShell } from '@/components/dashboard/AdminShell';
 import { apiFetch } from '@/lib/api';
+import { isServiceCategory } from '@/lib/business-categories';
 import type { SidebarBusiness } from '@/components/dashboard/Sidebar';
-import type { UserMe } from '@/lib/types';
+import type { Business, UserMe } from '@/lib/types';
 
 type LayoutProps = {
   children: React.ReactNode;
@@ -13,7 +14,10 @@ export default async function BusinessLayout({
   params,
 }: LayoutProps) {
   const { businessId } = await params;
-  const user = await apiFetch<UserMe>('/auth/me');
+  const [user, business] = await Promise.all([
+    apiFetch<UserMe>('/auth/me'),
+    apiFetch<Business>(`/businesses/${businessId}`),
+  ]);
   const businesses =
     user.platformRole === 'SUPER_ADMIN'
       ? await apiFetch<SidebarBusiness[]>('/businesses')
@@ -23,6 +27,7 @@ export default async function BusinessLayout({
     <AdminShell
       businessId={businessId}
       businesses={businesses}
+      serviceBusiness={isServiceCategory(business.category)}
       user={{
         name: user.name,
         email: user.email,

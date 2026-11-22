@@ -26,14 +26,15 @@ describe('business categories', () => {
     expect(context).not.toContain('Booking appointments');
   });
 
-  it('tells the AI to hand off bookings for service businesses', () => {
-    const context = businessPromptContext({
-      name: 'Lamin Cuts',
-      category: BusinessCategory.BARBER_SALON,
-    });
+  it('tells service businesses to book with the booking tools', () => {
+    const context = businessPromptContext(
+      { name: 'Lamin Cuts', category: BusinessCategory.BARBER_SALON },
+      new Date('2026-11-24T09:00:00Z'),
+    );
     expect(context).toContain('a barber shop & salon business');
     expect(context).toContain('haircuts');
-    expect(context).toContain('call requestHumanSupport');
+    expect(context).toContain('Today is Tuesday, 24 November 2026');
+    expect(context).toContain('bookAppointment');
   });
 
   it('keeps OTHER generic', () => {

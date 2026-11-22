@@ -5,6 +5,7 @@ import {
   updateBusinessCategory,
   type UpdateCategoryState,
 } from '@/lib/actions/businesses';
+import { keepValuesOnSubmit } from '@/lib/forms';
 import { BUSINESS_CATEGORY_GROUPS } from '@/lib/business-categories';
 
 const initial: UpdateCategoryState = { error: null, saved: false };
@@ -23,7 +24,10 @@ export function BusinessCategoryForm({
   );
 
   return (
-    <form action={action} className="business-category-form">
+    <form
+      onSubmit={keepValuesOnSubmit(action)}
+      className="business-category-form"
+    >
       <select
         className="input"
         name="category"
