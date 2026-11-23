@@ -33,6 +33,7 @@ type PromptBusiness = {
 } & Partial<
   Pick<
     Business,
+    | 'homeServiceEnabled'
     | 'description'
     | 'address'
     | 'landmark'

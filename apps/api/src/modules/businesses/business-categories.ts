@@ -90,7 +90,11 @@ export const BUSINESS_CATEGORIES: Record<
  * day, so prompt caching still works across that business's conversations.
  */
 export function businessPromptContext(
-  business: { name: string; category: BusinessCategory },
+  business: {
+    name: string;
+    category: BusinessCategory;
+    homeServiceEnabled?: boolean;
+  },
   now: Date = new Date(),
 ): string {
   const info = BUSINESS_CATEGORIES[business.category];
@@ -105,6 +109,11 @@ export function businessPromptContext(
       `Today is ${todayInGambia(now)} (Gambia time). All times are Gambia time.`,
       'This business takes appointments. Use listServices for services and prices, checkAvailability for free times, and bookAppointment to book. Agree the service, day and time with the customer before booking, offer a few free times rather than all of them, and never invent availability. If nothing suits them or they need something unusual, call requestHumanSupport.',
     );
+    if (business.homeServiceEnabled === true) {
+      lines.push(
+        'This business also visits customers at home for services marked availableAtHome. For a home visit: ask which area they are in and match it to homeService.areas from listServices; tell them the home visit fee for that area on top of the service price (both from the tools, never invented); ask for their address or a landmark, or to share their location on WhatsApp (📎 then Location). A shared location appears as "📍 Shared location" and is attached to the booking automatically. Check times with atHome true, then book with atHome, area and address, and confirm the total. If their area is not listed, say so and call requestHumanSupport.',
+      );
+    }
   }
   return lines.join('\n');
 }

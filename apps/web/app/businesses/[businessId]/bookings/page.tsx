@@ -92,12 +92,44 @@ export default async function BookingsPage({ params }: PageProps) {
                             {timeLabel(booking.endsAt)}
                           </span>
                           <span className="booking-item__main">
-                            <strong>{booking.service.name}</strong>
+                            <strong>
+                              {booking.service.name}
+                              {booking.atHome ? (
+                                <span className="booking-item__home">
+                                  Home visit
+                                </span>
+                              ) : null}
+                            </strong>
                             <span className="admin-muted">
                               {booking.customer.name ?? 'Customer'} · +
                               {booking.customer.phone} · D
-                              {(booking.priceCents / 100).toFixed(2)}
+                              {(
+                                (booking.priceCents + booking.homeFeeCents) /
+                                100
+                              ).toFixed(2)}
+                              {booking.atHome && booking.homeFeeCents > 0
+                                ? ` (incl. D${(booking.homeFeeCents / 100).toFixed(2)} home fee)`
+                                : ''}
                             </span>
+                            {booking.atHome ? (
+                              <span className="booking-item__address">
+                                {[booking.homeArea, booking.homeAddress]
+                                  .filter(Boolean)
+                                  .join(' · ') || 'No address given'}
+                                {booking.mapUrl !== null ? (
+                                  <>
+                                    {' · '}
+                                    <a
+                                      href={booking.mapUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                    >
+                                      Open in Google Maps
+                                    </a>
+                                  </>
+                                ) : null}
+                              </span>
+                            ) : null}
                             {booking.note !== null ? (
                               <span className="admin-muted">
                                 “{booking.note}”

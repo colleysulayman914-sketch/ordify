@@ -24,6 +24,19 @@ export interface TimeRange {
   endsAt: Date;
 }
 
+/** The time a booking keeps a chair busy, including home visit travel. */
+export function occupiedRange(booking: {
+  startsAt: Date;
+  endsAt: Date;
+  travelMinutes?: number;
+}): TimeRange {
+  const travel = (booking.travelMinutes ?? 0) * MINUTE_MS;
+  return {
+    startsAt: new Date(booking.startsAt.getTime() - travel),
+    endsAt: new Date(booking.endsAt.getTime() + travel),
+  };
+}
+
 /** "2026-11-25" → midnight that day, or null when not a real date. */
 export function parseDate(value: string): Date | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
@@ -113,16 +126,22 @@ export function hasCapacity(
 export type SlotProblem =
   'past' | 'too_far' | 'closed' | 'outside_hours' | 'off_grid' | 'full';
 
-/** Why a requested start time can't be booked, or null when it can. */
+/**
+ * Why a requested start time can't be booked, or null when it can.
+ * `bufferMinutes` (travel for a home visit) keeps a chair busy before and
+ * after the appointment; the appointment itself must be within opening hours.
+ */
 export function checkSlot(input: {
   startsAt: Date;
   durationMinutes: number;
+  bufferMinutes?: number;
   hours: DayHours | null;
   capacity: number;
   existing: TimeRange[];
   now: Date;
 }): SlotProblem | null {
   const { startsAt, durationMinutes, hours, capacity, existing, now } = input;
+  const buffer = (input.bufferMinutes ?? 0) * MINUTE_MS;
   if (startsAt.getTime() <= now.getTime()) return 'past';
   if (startsAt.getTime() - now.getTime() > MAX_DAYS_AHEAD * DAY_MS) {
     return 'too_far';
@@ -134,8 +153,8 @@ export function checkSlot(input: {
     return 'outside_hours';
   }
   const range = {
-    startsAt,
-    endsAt: new Date(startsAt.getTime() + durationMinutes * MINUTE_MS),
+    startsAt: new Date(startsAt.getTime() - buffer),
+    endsAt: new Date(startsAt.getTime() + durationMinutes * MINUTE_MS + buffer),
   };
   return hasCapacity(range, existing, capacity) ? null : 'full';
 }
@@ -144,6 +163,7 @@ export function checkSlot(input: {
 export function availableSlots(input: {
   day: Date;
   durationMinutes: number;
+  bufferMinutes?: number;
   hours: DayHours | null;
   capacity: number;
   existing: TimeRange[];
