@@ -359,19 +359,24 @@ export class WhatsAppService {
       case 'text':
         return { type: MessageType.TEXT, body: message.text?.body ?? null };
       case 'location': {
+        // Spelled out so the assistant (and staff in the inbox) see it is a
+        // location pin; bookings read the coordinates from rawPayload.
         const loc = message.location;
-        const parts = [
-          loc?.name,
-          loc?.address,
+        const place = [loc?.name, loc?.address]
+          .filter(
+            (part): part is string => part !== undefined && part.length > 0,
+          )
+          .join(', ');
+        const coords =
           loc?.latitude !== undefined && loc.longitude !== undefined
-            ? `${loc.latitude},${loc.longitude}`
-            : undefined,
-        ].filter(
-          (part): part is string => part !== undefined && part.length > 0,
-        );
+            ? `${loc.latitude}, ${loc.longitude}`
+            : '';
+        if (place.length === 0 && coords.length === 0) {
+          return { type: MessageType.LOCATION, body: null };
+        }
         return {
           type: MessageType.LOCATION,
-          body: parts.length > 0 ? parts.join(' | ') : null,
+          body: `📍 Shared location: ${[place, coords && `(${coords})`].filter(Boolean).join(' ')}`,
         };
       }
       case 'interactive':

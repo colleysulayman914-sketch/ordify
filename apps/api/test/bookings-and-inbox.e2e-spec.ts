@@ -6,6 +6,7 @@ import { AppModule } from './../src/app.module';
 import { APP_CONFIG, type AppConfig } from './../src/common/config';
 import { configureHttpEdge } from './../src/common/http';
 import { PrismaService } from './../src/common/prisma';
+import { BookingsService } from './../src/modules/bookings/bookings.service';
 import { uniqueWhatsAppNumber } from './helpers/whatsapp-number';
 
 // `||`, not `??`: a local .env can define the var as an empty string.
@@ -86,7 +87,11 @@ describe('Bookings and staff inbox (e2e)', () => {
 
   let counter = 0;
   /** Send a WhatsApp message as `from`; returns the shop's reply, or null. */
-  async function send(from: string, text: string): Promise<string | null> {
+  async function send(
+    from: string,
+    text: string,
+    content: Record<string, unknown> = { type: 'text', text: { body: text } },
+  ): Promise<string | null> {
     counter += 1;
     const waMessageId = `wamid.book.${Date.now()}.${counter}`;
     const payload = {
@@ -109,8 +114,7 @@ describe('Bookings and staff inbox (e2e)', () => {
                     from,
                     id: waMessageId,
                     timestamp: '1710000000',
-                    type: 'text',
-                    text: { body: text },
+                    ...content,
                   },
                 ],
               },
@@ -300,6 +304,135 @@ describe('Bookings and staff inbox (e2e)', () => {
         .get(`/v1/businesses/${businessId}/conversations`)
         .set('Authorization', `Bearer ${outsider.body.accessToken as string}`)
         .expect(403);
+    });
+  });
+
+  describe('home visits', () => {
+    const awa = `2209${stamp}`;
+
+    it('needs at least one area before home service can be turned on', async () => {
+      await http()
+        .put(`/v1/businesses/${businessId}/booking-settings`)
+        .set(auth)
+        .send({ homeServiceEnabled: true, homeServiceAreas: [] })
+        .expect(400);
+
+      const res = await http()
+        .put(`/v1/businesses/${businessId}/booking-settings`)
+        .set(auth)
+        .send({
+          homeServiceEnabled: true,
+          homeServiceTravelMinutes: 30,
+          homeServiceAreas: [
+            { area: 'Kololi', feeCents: 10000 },
+            { area: 'Brikama', feeCents: 25000 },
+          ],
+        })
+        .expect(200);
+      expect(res.body.homeService).toEqual({
+        enabled: true,
+        travelMinutes: 30,
+        areas: [
+          { area: 'Kololi', feeCents: 10000 },
+          { area: 'Brikama', feeCents: 25000 },
+        ],
+      });
+    });
+
+    it('books a home visit at the shared location with the area fee', async () => {
+      // Awa shares her WhatsApp location pin, then the AI books the visit.
+      await send(awa, '', {
+        type: 'location',
+        location: {
+          latitude: 13.4412,
+          longitude: -16.7203,
+          name: 'Awa house',
+          address: 'Kololi',
+        },
+      });
+      const customer = await prisma.customer.findFirstOrThrow({
+        where: { phone: awa },
+      });
+      const conversation = await prisma.conversation.findFirstOrThrow({
+        where: { businessId, customerId: customer.id },
+      });
+      const inbound = await prisma.message.findFirstOrThrow({
+        where: { conversationId: conversation.id, type: 'LOCATION' },
+      });
+      expect(inbound.body).toBe(
+        '📍 Shared location: Awa house, Kololi (13.4412, -16.7203)',
+      );
+
+      const bookings = app.get(BookingsService);
+      await expect(
+        bookings.book({
+          businessId,
+          customerId: customer.id,
+          conversationId: conversation.id,
+          serviceId: haircutId,
+          startsAt: `${date}T10:00`,
+          home: { area: 'Banjul' },
+        }),
+      ).rejects.toThrow('Areas served: Kololi, Brikama');
+
+      // Lamin has 11:00-12:00 at the shop. With 30 min travel each way a
+      // 10:00 visit would clash; 09:30 (travel 09:00-11:00) just fits.
+      await expect(
+        bookings.book({
+          businessId,
+          customerId: customer.id,
+          conversationId: conversation.id,
+          serviceId: haircutId,
+          startsAt: `${date}T10:00`,
+          home: { area: 'Kololi', address: 'x' },
+        }),
+      ).rejects.toThrow('fully booked');
+      const booking = await bookings.book({
+        businessId,
+        customerId: customer.id,
+        conversationId: conversation.id,
+        serviceId: haircutId,
+        startsAt: `${date}T09:30`,
+        home: { area: 'kololi', address: 'Blue gate behind the mosque' },
+      });
+      expect(booking).toMatchObject({
+        atHome: true,
+        homeArea: 'Kololi',
+        homeFeeCents: 10000,
+        homeLatitude: 13.4412,
+        homeLongitude: -16.7203,
+        homeAddress: 'Blue gate behind the mosque · Awa house, Kololi',
+        travelMinutes: 30,
+      });
+
+      const list = await http()
+        .get(`/v1/businesses/${businessId}/bookings`)
+        .set(auth)
+        .expect(200);
+      const visit = (
+        list.body as Array<{ id: string; mapUrl: string | null }>
+      ).find((b) => b.id === booking.id);
+      expect(visit?.mapUrl).toBe(
+        'https://www.google.com/maps/search/?api=1&query=13.4412,-16.7203',
+      );
+    });
+
+    it('refuses home visits for shop-only services', async () => {
+      const dye = await http()
+        .post(`/v1/businesses/${businessId}/services`)
+        .set(auth)
+        .send({
+          name: 'Hair dye',
+          priceCents: 50000,
+          durationMinutes: 60,
+          availableAtHome: false,
+        })
+        .expect(201);
+      await expect(
+        app
+          .get(BookingsService)
+          .availability(businessId, dye.body.id as string, date, new Date(), true),
+      ).rejects.toThrow('only available at the shop');
     });
   });
 });

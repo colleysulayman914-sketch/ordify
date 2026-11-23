@@ -29,6 +29,7 @@ function serviceBody(formData: FormData) {
     priceCents: Math.round(Number(text('priceGmd')) * 100),
     durationMinutes: Number(text('durationMinutes')),
     active: formData.get('active') === 'on',
+    availableAtHome: formData.get('availableAtHome') === 'on',
   });
 }
 
@@ -76,6 +77,26 @@ export async function saveBookingSettings(
     opensAt: String(formData.get(`opens-${weekday}`) ?? '') || undefined,
     closesAt: String(formData.get(`closes-${weekday}`) ?? '') || undefined,
   }));
+
+  // Rows come in as { area, feeGmd } from the form; the API wants bututs.
+  let areas: { area: string; feeGmd: string }[] = [];
+  try {
+    areas = JSON.parse(String(formData.get('homeServiceAreas') ?? '[]'));
+  } catch {
+    return { error: 'Could not read the home service areas.', savedAt: null };
+  }
+  const homeServiceAreas = [];
+  for (const row of areas) {
+    const fee = Number(row.feeGmd);
+    if (!Number.isFinite(fee) || fee < 0) {
+      return {
+        error: `Enter a fee in dalasis for ${row.area || 'each area'}.`,
+        savedAt: null,
+      };
+    }
+    homeServiceAreas.push({ area: row.area, feeCents: Math.round(fee * 100) });
+  }
+
   return run(
     businessId,
     '/booking-settings',
@@ -84,6 +105,11 @@ export async function saveBookingSettings(
       body: JSON.stringify({
         capacity: Number(formData.get('capacity') ?? 1),
         hours,
+        homeServiceEnabled: formData.get('homeServiceEnabled') === 'on',
+        homeServiceTravelMinutes: Number(
+          formData.get('homeServiceTravelMinutes') ?? 30,
+        ),
+        homeServiceAreas,
       }),
     },
     ['/bookings'],

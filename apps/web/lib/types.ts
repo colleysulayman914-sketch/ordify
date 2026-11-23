@@ -67,10 +67,18 @@ export type Service = {
   currency: string;
   durationMinutes: number;
   active: boolean;
+  availableAtHome: boolean;
 };
+
+export type HomeServiceArea = { area: string; feeCents: number };
 
 export type BookingSettings = {
   capacity: number;
+  homeService: {
+    enabled: boolean;
+    travelMinutes: number;
+    areas: HomeServiceArea[];
+  };
   hours: Array<{
     weekday: number;
     name: string;
@@ -88,6 +96,12 @@ export type BookingRow = {
   priceCents: number;
   currency: string;
   note: string | null;
+  atHome: boolean;
+  homeArea: string | null;
+  homeAddress: string | null;
+  homeFeeCents: number;
+  /** Google Maps link to the customer's shared location, for home visits. */
+  mapUrl: string | null;
   service: { id: string; name: string };
   customer: { id: string; name: string | null; phone: string };
 };

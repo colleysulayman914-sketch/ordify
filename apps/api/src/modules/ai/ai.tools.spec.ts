@@ -39,6 +39,7 @@ describe('CommerceToolsService', () => {
   };
   const bookings = {
     listServices: jest.fn(),
+    homeServiceInfo: jest.fn().mockResolvedValue(null),
     availability: jest.fn(),
     book: jest.fn(),
     customerBookings: jest.fn(),
@@ -212,6 +213,7 @@ describe('CommerceToolsService', () => {
     expect(bookings.book).toHaveBeenCalledWith({
       businessId: 'b1',
       customerId: 'c1',
+      conversationId: 'conv-1',
       serviceId: 's1',
       startsAt: '2026-11-25T10:30',
       note: 'skin fade',
@@ -226,6 +228,71 @@ describe('CommerceToolsService', () => {
         endsAt: '2026-11-25T11:00',
         priceCents: 30000,
         currency: 'GMD',
+      },
+    });
+  });
+
+  it('books a home visit and returns the fee and total', async () => {
+    bookings.book.mockResolvedValue({
+      id: 'bk2',
+      status: 'CONFIRMED',
+      startsAt: new Date('2026-11-25T15:00:00Z'),
+      endsAt: new Date('2026-11-25T15:30:00Z'),
+      priceCents: 15000,
+      currency: 'GMD',
+      atHome: true,
+      homeArea: 'Kololi',
+      homeFeeCents: 10000,
+      service: { name: 'Haircut' },
+    });
+    const result = await service.execute(
+      'bookAppointment',
+      {
+        serviceId: 's1',
+        startsAt: '2026-11-25T15:00',
+        atHome: true,
+        area: 'Kololi',
+        address: 'Behind the mosque, blue gate',
+      },
+      ctx,
+    );
+    expect(bookings.book).toHaveBeenCalledWith(
+      expect.objectContaining({
+        conversationId: 'conv-1',
+        home: { area: 'Kololi', address: 'Behind the mosque, blue gate' },
+      }),
+    );
+    expect(result).toMatchObject({
+      booking: {
+        atHome: true,
+        homeArea: 'Kololi',
+        homeFeeCents: 10000,
+        totalCents: 25000,
+      },
+    });
+  });
+
+  it('lists home visit areas with the services', async () => {
+    bookings.listServices.mockResolvedValue([
+      {
+        id: 's1',
+        name: 'Haircut',
+        description: null,
+        priceCents: 15000,
+        currency: 'GMD',
+        durationMinutes: 30,
+        availableAtHome: true,
+      },
+    ]);
+    bookings.homeServiceInfo.mockResolvedValueOnce({
+      travelMinutes: 30,
+      areas: [{ area: 'Kololi', feeCents: 10000 }],
+    });
+    await expect(service.execute('listServices', {}, ctx)).resolves.toEqual({
+      services: [expect.objectContaining({ id: 's1', availableAtHome: true })],
+      homeService: {
+        travelMinutes: 30,
+        areas: [{ area: 'Kololi', feeCents: 10000 }],
       },
     });
   });
