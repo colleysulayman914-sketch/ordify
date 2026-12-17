@@ -160,18 +160,19 @@ export class CommerceToolsService {
       {
         name: 'listServices',
         description:
-          'List the bookable services (name, price in bututs, duration in minutes) for service businesses such as barbers and salons.',
+          'List the bookable services (name, price in bututs, duration in minutes, availableAtHome) for service businesses such as barbers and salons. homeService lists the areas the shop visits customers in and the home visit fee for each area (bututs), or is null when the shop has no home visits.',
         parameters: { type: 'object', properties: {} },
       },
       {
         name: 'checkAvailability',
         description:
-          'Get free start times (Gambia time, HH:MM) for a service on a date.',
+          'Get free start times (Gambia time, HH:MM) for a service on a date. Set atHome for a home visit, which also needs travel time.',
         parameters: {
           type: 'object',
           properties: {
             serviceId: { type: 'string' },
             date: { type: 'string', description: 'YYYY-MM-DD' },
+            atHome: { type: 'boolean' },
           },
           required: ['serviceId', 'date'],
         },
@@ -179,7 +180,7 @@ export class CommerceToolsService {
       {
         name: 'bookAppointment',
         description:
-          'Book a service at a free start time. Only call after the customer confirmed the service, day and time. The booking is confirmed immediately.',
+          'Book a service at a free start time. Only call after the customer confirmed the service, day and time (and for a home visit, the area and fee). The booking is confirmed immediately. For a home visit set atHome, area (one of homeService.areas) and address; a location the customer shared in this chat is attached automatically. The result has the home visit fee and total.',
         parameters: {
           type: 'object',
           properties: {
@@ -193,6 +194,16 @@ export class CommerceToolsService {
               type: 'string',
               description:
                 'Optional details from the customer, e.g. style wanted.',
+            },
+            atHome: { type: 'boolean' },
+            area: {
+              type: 'string',
+              description: 'Home visit area, exactly as listed in homeService.areas.',
+            },
+            address: {
+              type: 'string',
+              description:
+                'Home visit address, directions or landmark in the customer’s words.',
             },
           },
           required: ['serviceId', 'startsAt'],
@@ -415,23 +426,47 @@ export class CommerceToolsService {
       case 'cancelOrder':
         return UNAVAILABLE;
       case 'listServices': {
-        const services = await this.bookings.listServices(ctx.businessId);
-        return { services: services.map(summarizeService) };
+        const [services, homeService] = await Promise.all([
+          this.bookings.listServices(ctx.businessId),
+          this.bookings.homeServiceInfo(ctx.businessId),
+        ]);
+        return {
+          services: services.map((service) =>
+            summarizeService({
+              ...service,
+              availableAtHome: homeService !== null && service.availableAtHome,
+            }),
+          ),
+          homeService,
+        };
       }
       case 'checkAvailability': {
         return this.bookings.availability(
           ctx.businessId,
           requireString(obj, 'serviceId'),
           requireString(obj, 'date'),
+          new Date(),
+          obj.atHome === true,
         );
       }
       case 'bookAppointment': {
         const booking = await this.bookings.book({
           businessId: ctx.businessId,
           customerId: ctx.customerId,
+          conversationId: ctx.conversationId,
           serviceId: requireString(obj, 'serviceId'),
           startsAt: requireString(obj, 'startsAt'),
           note: typeof obj.note === 'string' ? obj.note : undefined,
+          ...(obj.atHome === true
+            ? {
+                home: {
+                  area: typeof obj.area === 'string' ? obj.area : '',
+                  ...(typeof obj.address === 'string'
+                    ? { address: obj.address }
+                    : {}),
+                },
+              }
+            : {}),
         });
         return { booked: true, booking: summarizeBooking(booking) };
       }
@@ -572,8 +607,12 @@ function summarizeBooking(booking: {
   endsAt: Date;
   priceCents: number;
   currency: string;
+  atHome?: boolean;
+  homeArea?: string | null;
+  homeFeeCents?: number;
   service: { name: string };
 }) {
+  const homeFeeCents = booking.atHome === true ? (booking.homeFeeCents ?? 0) : 0;
   return {
     bookingId: booking.id,
     service: booking.service.name,
@@ -582,5 +621,13 @@ function summarizeBooking(booking: {
     endsAt: formatDateTime(booking.endsAt),
     priceCents: booking.priceCents,
     currency: booking.currency,
+    ...(booking.atHome === true
+      ? {
+          atHome: true,
+          homeArea: booking.homeArea ?? null,
+          homeFeeCents,
+          totalCents: booking.priceCents + homeFeeCents,
+        }
+      : {}),
   };
 }

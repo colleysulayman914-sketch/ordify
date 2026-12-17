@@ -37,7 +37,11 @@ describe('WhatsAppOnboardingClient', () => {
           nationalNumber: '7654321',
           verifiedName: 'Shop',
         }),
-      ).resolves.toEqual({ phoneNumberId: 'mock-2207654321' });
+      ).resolves.toEqual({
+        phoneNumberId: 'mock-2207654321',
+        alreadyVerified: false,
+      });
+      await mock.subscribeApp();
       await mock.requestCode('mock-1', 'SMS');
       await expect(mock.verifyCode('mock-1', '000000')).rejects.toThrow(
         BadRequestException,
@@ -51,21 +55,63 @@ describe('WhatsAppOnboardingClient', () => {
   });
 
   it('adds a number to the WhatsApp Business Account', async () => {
-    const fetchSpy = mockFetch(200, { id: 'pn-9' });
+    const fetchSpy = mockFetch(200, { data: [] });
+    fetchSpy.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({ data: [] }),
+    } as Response);
+    fetchSpy.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({ id: 'pn-9' }),
+    } as Response);
     await expect(
       client().addPhoneNumber({
         countryCode: '220',
         nationalNumber: '7654321',
         verifiedName: 'Fatou Shop',
       }),
-    ).resolves.toEqual({ phoneNumberId: 'pn-9' });
-    const [url, init] = fetchSpy.mock.calls[0];
+    ).resolves.toEqual({ phoneNumberId: 'pn-9', alreadyVerified: false });
+    expect(fetchSpy.mock.calls[0][0]).toBe(
+      'https://graph.facebook.com/v21.0/waba-1/phone_numbers?fields=id,display_phone_number,code_verification_status&limit=100',
+    );
+    const [url, init] = fetchSpy.mock.calls[1];
     expect(url).toBe('https://graph.facebook.com/v21.0/waba-1/phone_numbers');
     expect(JSON.parse(init!.body as string)).toEqual({
       cc: '220',
       phone_number: '7654321',
       verified_name: 'Fatou Shop',
     });
+  });
+
+  it('reuses a number that is already in the WhatsApp Business Account', async () => {
+    const fetchSpy = mockFetch(200, {
+      data: [
+        { id: 'pn-other', display_phone_number: '+220 300 0000' },
+        {
+          id: 'pn-7',
+          display_phone_number: '+220 765 4321',
+          code_verification_status: 'VERIFIED',
+        },
+      ],
+    });
+    await expect(
+      client().addPhoneNumber({
+        countryCode: '220',
+        nationalNumber: '7654321',
+        verifiedName: 'Fatou Shop',
+      }),
+    ).resolves.toEqual({ phoneNumberId: 'pn-7', alreadyVerified: true });
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('subscribes the app to the WhatsApp Business Account webhooks', async () => {
+    const fetchSpy = mockFetch(200, { success: true });
+    await client().subscribeApp();
+    const [url, init] = fetchSpy.mock.calls[0];
+    expect(url).toBe('https://graph.facebook.com/v21.0/waba-1/subscribed_apps');
+    expect(init!.method).toBe('POST');
   });
 
   it('registers with the configured PIN', async () => {

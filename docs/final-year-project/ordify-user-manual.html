@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ordify — User Manual</title>
+<!-- Static per-weight Comfortaa files: Chrome's PDF export drops the weight
+     of variable fonts, so bold headings would print at the default weight. -->
+<link href="https://cdn.jsdelivr.net/npm/@fontsource/comfortaa@5.2.8/400.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/@fontsource/comfortaa@5.2.8/700.css" rel="stylesheet">
+<style>
+  :root {
+    --blue: #183f96;
+    --ink: #111;
+    --muted: #666;
+    --rule: #9a9a9a;
+  }
+
+  @page {
+    size: A4;
+    margin: 20mm 19mm 22mm;
+    @bottom-center {
+      content: "Ordify — User Manual";
+      font-family: "Comfortaa", sans-serif;
+      font-size: 7.5pt;
+      color: #777;
+    }
+    @bottom-right {
+      content: counter(page);
+      font-family: "Comfortaa", sans-serif;
+      font-size: 7.5pt;
+      color: #777;
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    font-family: "Comfortaa", sans-serif;
+    font-size: 9.6pt;
+    line-height: 1.55;
+    color: var(--ink);
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  p { margin: 0 0 0.55em; text-align: left; }
+
+  h1, h2, h3 { color: var(--blue); font-weight: 700; }
+
+  h2 {
+    font-size: 15.5pt;
+    line-height: 1.25;
+    margin: 1.05em 0 0.4em;
+    break-after: avoid;
+  }
+  h3 {
+    font-size: 11pt;
+    margin: 0.9em 0 0.3em;
+    break-after: avoid;
+  }
+
+  h2 + p, h2 + table, h2 + ol, h2 + ul, h3 + p, h3 + ol, h3 + ul { break-before: avoid; }
+
+  .page-break { break-before: page; }
+  .keep { break-inside: avoid; }
+
+  /* Cover */
+  .cover {
+    height: 250mm;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding-top: 32mm;
+  }
+  .cover h1 {
+    font-size: 30pt;
+    letter-spacing: 0.02em;
+    margin: 0 0 10px;
+  }
+  .cover .subtitle {
+    font-size: 12.5pt;
+    font-weight: 700;
+    max-width: 150mm;
+    margin: 0 0 20mm;
+    text-align: center;
+  }
+  .cover .kind {
+    font-size: 12.5pt;
+    font-weight: 700;
+    margin: 0 0 10mm;
+  }
+  .cover .who p {
+    font-size: 12pt;
+    font-weight: 700;
+    margin: 0 0 4px;
+    text-align: center;
+  }
+  .cover .date {
+    font-size: 12pt;
+    font-weight: 700;
+    margin-top: 11mm;
+  }
+
+  /* Tables: blue header row, thin grey rules. */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0.4em 0 0.9em;
+    font-size: 8.6pt;
+  }
+  th, td {
+    border: 1px solid var(--rule);
+    padding: 5px 8px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th {
+    background: var(--blue);
+    color: #fff;
+    font-weight: 700;
+  }
+  tr { break-inside: avoid; }
+  table.control td:first-child,
+  table.control th:first-child { width: 30%; }
+  table.fields td:first-child,
+  table.fields th:first-child { width: 28%; }
+
+  a { color: var(--blue); text-decoration: none; }
+
+  ol, ul { margin: 0.2em 0 0.8em; padding-left: 1.4em; }
+  li { margin: 0 0 0.3em; }
+
+  /* Button and field names as they appear on screen. */
+  .ui { font-weight: 700; }
+
+  /* Screenshots */
+  figure {
+    margin: 0.6em 0 1em;
+    break-inside: avoid;
+    text-align: center;
+  }
+  figure img {
+    width: 100%;
+    max-width: 128mm;
+    border: 1px solid #c9c9c9;
+    border-radius: 4px;
+  }
+  figure.small img { max-width: 96mm; }
+  figcaption {
+    font-size: 8pt;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  /* Tip box */
+  .note {
+    border-left: 3px solid var(--blue);
+    background: #eef2fb;
+    padding: 6px 10px;
+    margin: 0.5em 0 0.9em;
+    break-inside: avoid;
+  }
+  .note p:last-child { margin-bottom: 0; }
+
+  /* Example customer chat (an illustration, not a screenshot). */
+  .chat {
+    max-width: 120mm;
+    margin: 0.6em auto 0.4em;
+    padding: 10px 12px;
+    background: #efeae2;
+    border-radius: 8px;
+    border: 1px solid #d8d2c8;
+    break-inside: avoid;
+    font-size: 8.8pt;
+  }
+  .msg {
+    max-width: 78%;
+    padding: 6px 9px;
+    border-radius: 7px;
+    margin: 0 0 6px;
+    line-height: 1.4;
+  }
+  .msg.in { background: #fff; margin-right: auto; }
+  .msg.out { background: #d9fdd3; margin-left: auto; }
+  .msg .who {
+    display: block;
+    font-size: 7pt;
+    font-weight: 700;
+    color: var(--muted);
+    margin-bottom: 1px;
+  }
+  .chat-caption {
+    font-size: 8pt;
+    color: var(--muted);
+    text-align: center;
+    margin: 0 0 1em;
+  }
+</style>
+</head>
+<body>
+
+<!-- ─── Cover ─────────────────────────────────────────────────────────────── -->
+<section class="cover">
+  <h1>ORDIFY</h1>
+  <p class="subtitle">AI-Powered WhatsApp Commerce, Bookings and Payments Platform</p>
+  <p class="kind">USER MANUAL</p>
+  <div class="who">
+    <p>Student: Sulayman Colley</p>
+    <p>Matriculation Number: 22316045</p>
+    <p>Supervisor: Mr Abdourahman Baldeh</p>
+    <p>Department of Computer Science</p>
+    <p>School of ITC, University of The Gambia</p>
+  </div>
+  <p class="date">December 2026</p>
+</section>
+
+<!-- ─── Document control ──────────────────────────────────────────────────── -->
+<section class="page-break">
+  <h2 style="margin-top:0">Document Control</h2>
+  <table class="control">
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Document title</td><td>Ordify: User Manual</td></tr>
+    <tr><td>Version</td><td>1.0</td></tr>
+    <tr><td>Date</td><td>17 December 2026</td></tr>
+    <tr><td>Intended readers</td><td>Shop owners and staff who run a business on Ordify; examiners evaluating the system</td></tr>
+    <tr><td>Prepared by</td><td>Sulayman Colley</td></tr>
+    <tr><td>Related documents</td><td>Ordify: Final Year Project Documentation v1.0</td></tr>
+    <tr><td>Live web application</td><td><a href="https://web-gamma-nine-bzkkt7qhre.vercel.app">https://web-gamma-nine-bzkkt7qhre.vercel.app</a></td></tr>
+    <tr><td>Live API</td><td><a href="https://ordify.onrender.com/v1/health">https://ordify.onrender.com/v1</a> (health check: <code>/v1/health</code>)</td></tr>
+    <tr><td>Source code</td><td><a href="https://github.com/colleysulayman914-sketch/ordify">https://github.com/colleysulayman914-sketch/ordify</a></td></tr>
+  </table>
+  <p>The screenshots in this manual were taken from the live web application using a demonstration shop, "Awa's Salon &amp; Beauty". All names, prices and numbers in them are sample data.</p>
+
+  <h2>Contents</h2>
+  <table>
+    <tr><th style="width:12%">Section</th><th>Topic</th></tr>
+    <tr><td>1</td><td>Introduction</td></tr>
+    <tr><td>2</td><td>What You Need</td></tr>
+    <tr><td>3</td><td>Getting Started: Account, Sign-in and Your Shop</td></tr>
+    <tr><td>4</td><td>The Dashboard</td></tr>
+    <tr><td>5</td><td>Shop Profile</td></tr>
+    <tr><td>6</td><td>Categories</td></tr>
+    <tr><td>7</td><td>Products and Bargaining</td></tr>
+    <tr><td>8</td><td>Inventory (Stock)</td></tr>
+    <tr><td>9</td><td>Services</td></tr>
+    <tr><td>10</td><td>Bookings, Opening Hours and Home Visits</td></tr>
+    <tr><td>11</td><td>Connecting WhatsApp</td></tr>
+    <tr><td>12</td><td>Inbox: Talking to Customers Yourself</td></tr>
+    <tr><td>13</td><td>Subscription and Payment</td></tr>
+    <tr><td>14</td><td>What Your Customers See</td></tr>
+    <tr><td>15</td><td>Troubleshooting and Frequently Asked Questions</td></tr>
+  </table>
+</section>
+
+<!-- ─── 1 ─────────────────────────────────────────────────────────────────── -->
+<section class="page-break">
+  <h2 style="margin-top:0">1. Introduction</h2>
+  <p>Ordify lets a shop sell and take bookings on WhatsApp without answering every chat by hand. Customers message the shop's WhatsApp number as they normally would. An AI assistant replies for the shop: it finds products, quotes prices, bargains down to a limit the owner sets, takes orders, books appointments and sends a link to pay by mobile money. Stock, prices, orders, bookings and payments are always checked by Ordify's server, so the assistant cannot sell something that is out of stock or go below the owner's lowest price.</p>
+  <p>The owner and staff run the shop from the Ordify web dashboard. This manual explains each part of the dashboard step by step, then shows what a customer sees on WhatsApp.</p>
+
+  <h2>2. What You Need</h2>
+  <ul>
+    <li>A computer or phone with an up-to-date web browser (Chrome, Edge, Firefox or Safari).</li>
+    <li>An email address and a password for your Ordify account.</li>
+    <li>A phone number for the shop's WhatsApp. It must <strong>not</strong> be signed in on the WhatsApp or WhatsApp Business app on any phone, because Ordify connects it to WhatsApp's business service instead. Use a new number, or delete the WhatsApp account on that number first.</li>
+    <li>A Wave, AfriMoney or QMoney mobile-money account to pay for the Business plan after the free trial.</li>
+  </ul>
+  <div class="note">
+    <p>Open Ordify at <a href="https://web-gamma-nine-bzkkt7qhre.vercel.app">web-gamma-nine-bzkkt7qhre.vercel.app</a>. The server sleeps when nobody has used it for a while, so the first page you open may take up to a minute to load. After that it is fast.</p>
+  </div>
+</section>
+
+<!-- ─── 3 ─────────────────────────────────────────────────────────────────── -->
+<section>
+  <h2>3. Getting Started</h2>
+
+  <h3>3.1 Open the website</h3>
+  <p>The home page explains what Ordify does. Click <span class="ui">Get started</span> to create an account, or <span class="ui">Sign in</span> if you already have one.</p>
+  <figure>
+    <img src="manual-img/01-landing.jpg" alt="Ordify home page">
+    <figcaption>Figure 1: The Ordify home page</figcaption>
+  </figure>
+
+  <h3>3.2 Create your account</h3>
+  <ol>
+    <li>Click <span class="ui">Get started</span>.</li>
+    <li>Fill in <span class="ui">Business name</span>, <span class="ui">Your name</span>, <span class="ui">Email</span> and <span class="ui">Password</span>. The eye icon shows the password so you can check it.</li>
+    <li>Click <span class="ui">Register</span>. You are signed in straight away.</li>
+  </ol>
+  <figure class="small">
+    <img src="manual-img/02-register.jpg" alt="Create account form">
+    <figcaption>Figure 2: The Create account form</figcaption>
+  </figure>
+
+  <h3>3.3 Sign in later</h3>
+  <p>Next time, click <span class="ui">Sign in</span> on the home page, enter your email and password, and click <span class="ui">Sign in</span>. If you open a dashboard link while signed out, Ordify asks you to sign in and then takes you to that page.</p>
+  <figure class="small">
+    <img src="manual-img/03-sign-in.jpg" alt="Sign in form">
+    <figcaption>Figure 3: The Sign in page</figcaption>
+  </figure>
+
+  <h3>3.4 Create your shop</h3>
+  <p>One account can run more than one shop. To add a shop, fill in <span class="ui">Business details</span>:</p>
+  <table class="fields">
+    <tr><th>Field</th><th>What to enter</th></tr>
+    <tr><td>Business name</td><td>The name customers know you by.</td></tr>
+    <tr><td>What kind of business is it?</td><td>Choose the closest category, for example Groceries &amp; food, Fashion &amp; clothing, Barber shop &amp; salon or Repairs. The AI assistant uses it to talk to customers the right way. Service categories (such as salons, tailoring and repairs) also show the Services and Bookings pages.</td></tr>
+    <tr><td>Short link name</td><td>Filled in from the business name. Lowercase letters, numbers and hyphens only.</td></tr>
+    <tr><td>Shop WhatsApp number</td><td>The country code (+220 for The Gambia) and the number customers will message. No code is sent yet; you confirm the number later on the WhatsApp page (Section 11).</td></tr>
+  </table>
+  <p>Click <span class="ui">Create business</span>. Your 7-day free trial starts now.</p>
+  <figure>
+    <img src="manual-img/04-create-business.jpg" alt="Create business form">
+    <figcaption>Figure 4: Creating a shop</figcaption>
+  </figure>
+</section>
+
+<!-- ─── 4 ─────────────────────────────────────────────────────────────────── -->
+<section>
+  <h2>4. The Dashboard</h2>
+  <p>After you create a shop, every page of the dashboard is reached from the menu on the left. The <span class="ui">Overview</span> page shows how long your trial has left, how many products you have, which ones are running low, how many units you have sold, your shop details and shortcuts to common tasks.</p>
+  <figure>
+    <img src="manual-img/05-overview.jpg" alt="Dashboard overview">
+    <figcaption>Figure 5: The Overview page. "Running low" counts products whose stock is below their alert level.</figcaption>
+  </figure>
+  <table class="fields">
+    <tr><th>Menu item</th><th>What it is for</th></tr>
+    <tr><td>Overview</td><td>A summary of the shop, trial status and shortcuts.</td></tr>
+    <tr><td>Shop profile</td><td>Facts the AI assistant uses to answer customers (Section 5).</td></tr>
+    <tr><td>Inbox</td><td>Read customer chats, reply yourself, take over from the assistant (Section 12).</td></tr>
+    <tr><td>Products</td><td>Add and edit what you sell, with first and last prices (Section 7).</td></tr>
+    <tr><td>Categories</td><td>Group products, for example Hair care and Skin care (Section 6).</td></tr>
+    <tr><td>Inventory</td><td>See and correct stock levels (Section 8).</td></tr>
+    <tr><td>Services</td><td>What customers can book, such as a haircut (Section 9). Service businesses only.</td></tr>
+    <tr><td>Bookings</td><td>Upcoming appointments, opening hours and home visits (Section 10). Service businesses only.</td></tr>
+    <tr><td>WhatsApp</td><td>Connect the shop's WhatsApp number (Section 11).</td></tr>
+    <tr><td>Subscription</td><td>Your plan and payment (Section 13).</td></tr>
+  </table>
+  <p>Your name in the top-right corner opens a menu with <span class="ui">Edit profile</span> and <span class="ui">Logout</span>. You can also change the shop's category from the <span class="ui">Your shop</span> card on the Overview page; click <span class="ui">Save</span> after choosing.</p>
+
+  <h2>5. Shop Profile</h2>
+  <p>The assistant answers customers using what you write here. The more you fill in, the fewer chats it has to pass to you. If something is left empty, the assistant tells the customer it needs to check with the shop. The bar at the top shows how complete the profile is.</p>
+  <ol>
+    <li>Under <span class="ui">About the shop</span>, describe what you sell or do, and give your address and a landmark.</li>
+    <li>Under <span class="ui">Delivery and payment</span>, explain delivery areas, fees and pickup, tick the payments you accept, and describe any returns, refunds or deposits.</li>
+    <li>Under <span class="ui">Talking to customers</span>, tick the languages your staff speak.</li>
+    <li>Under <span class="ui">Common questions</span>, add questions customers often ask and your answers. The assistant uses these answers word for word. Click <span class="ui">Add a question</span> for more.</li>
+    <li>Click <span class="ui">Save shop profile</span>.</li>
+  </ol>
+  <figure>
+    <img src="manual-img/16-shop-profile.jpg" alt="Shop profile page">
+    <figcaption>Figure 6: The Shop profile, 86% complete</figcaption>
+  </figure>
+</section>
+
+<!-- ─── 6–7 ───────────────────────────────────────────────────────────────── -->
+<section>
+  <h2>6. Categories</h2>
+  <p>Categories help you and the assistant find products. Type a name in <span class="ui">Category name</span> and click <span class="ui">Add category</span>. To remove one, click <span class="ui">Delete</span> next to it.</p>
+  <figure>
+    <img src="manual-img/07-categories.jpg" alt="Categories page">
+    <figcaption>Figure 7: Two categories added</figcaption>
+  </figure>
+
+  <h2>7. Products and Bargaining</h2>
+  <h3>7.1 Add a product</h3>
+  <p>On the <span class="ui">Products</span> page, click <span class="ui">Add product</span> and fill in the form:</p>
+  <table class="fields">
+    <tr><th>Field</th><th>Meaning</th></tr>
+    <tr><td>Name</td><td>The product name customers will see.</td></tr>
+    <tr><td>First price (GMD)</td><td>The price the assistant quotes first.</td></tr>
+    <tr><td>Last price (GMD, optional)</td><td>The lowest price you will accept. The assistant can bargain down to it but never below, and never tells customers what it is. Leave it empty for a fixed price.</td></tr>
+    <tr><td>SKU</td><td>Your own product code (optional).</td></tr>
+    <tr><td>Category</td><td>The category it belongs to.</td></tr>
+    <tr><td>Description</td><td>Details the assistant can share, such as size or origin.</td></tr>
+    <tr><td>Initial stock</td><td>How many you have now.</td></tr>
+    <tr><td>Min stock alert</td><td>When stock falls below this number, the product shows as running low.</td></tr>
+  </table>
+  <p>Click <span class="ui">Add product</span> to save it.</p>
+  <figure>
+    <img src="manual-img/08-add-product.jpg" alt="Add product form">
+    <figcaption>Figure 8: Adding a product with a first price of D400 and a last price of D300</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h3>7.2 Your catalogue</h3>
+  <p>The Products page lists every product with its category, price (and last price, if set), stock and status. Use the search box and the category filter to find a product. Click <span class="ui">Edit</span> to change a product or <span class="ui">Delete</span> to remove it.</p>
+  <figure>
+    <img src="manual-img/09-products.jpg" alt="Products list">
+    <figcaption>Figure 9: The product list. "Last D300" shows a product can be bargained.</figcaption>
+  </figure>
+
+  <h3>7.3 How bargaining works</h3>
+  <p>When a product has a last price, a customer can make an offer. Ordify's server, not the AI, decides the answer:</p>
+  <ul>
+    <li>The gap between the first and last price is split into three steps, each rounded up to whole dalasis. For D400 down to D300, each step is D34.</li>
+    <li>If an offer is too low, the assistant comes down one step and makes a counter-offer. At the last price, the counter-offer is final.</li>
+    <li>If the offer reaches the next step, it is accepted at the customer's price.</li>
+    <li>An agreed price is honoured for 24 hours. After that, the first price applies again.</li>
+  </ul>
+  <p>Section 14 shows an example conversation.</p>
+
+  <h2>8. Inventory (Stock)</h2>
+  <p>Each product shows three numbers:</p>
+  <ul>
+    <li><strong>Available</strong>: can be sold now.</li>
+    <li><strong>Reserved</strong>: held for a customer who has ordered but not yet paid, so two customers cannot buy the same last item.</li>
+    <li><strong>Sold</strong>: paid for.</li>
+  </ul>
+  <p>To correct stock, for example after a delivery or a breakage, type a number in <span class="ui">Adjust by (+/-)</span> (such as 10 to add or -2 to remove), add a <span class="ui">Note</span> explaining why, and click <span class="ui">Apply</span>.</p>
+  <figure>
+    <img src="manual-img/10-inventory.jpg" alt="Inventory page">
+    <figcaption>Figure 10: The Inventory page</figcaption>
+  </figure>
+</section>
+
+<!-- ─── 9–10 ──────────────────────────────────────────────────────────────── -->
+<section>
+  <h2>9. Services</h2>
+  <p>Service businesses, such as salons, barbers, tailors and repairers, list what customers can book. The assistant books these on WhatsApp.</p>
+  <ol>
+    <li>Open <span class="ui">Services</span>.</li>
+    <li>Under <span class="ui">Add a service</span>, enter the <span class="ui">Service</span> name, <span class="ui">Price (GMD)</span>, <span class="ui">Duration (minutes)</span> and an optional description.</li>
+    <li>Leave <span class="ui">Customers can book it</span> ticked. Untick it to hide a service for now.</li>
+    <li>Tick <span class="ui">Can be booked as a home visit</span> if you can do this service at the customer's home.</li>
+    <li>Click <span class="ui">Add service</span>.</li>
+  </ol>
+  <figure>
+    <img src="manual-img/11-add-service.jpg" alt="Add a service form">
+    <figcaption>Figure 11: Adding a service</figcaption>
+  </figure>
+  <figure>
+    <img src="manual-img/12-services.jpg" alt="Services list">
+    <figcaption>Figure 12: Two services listed, with Edit and Delete</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>10. Bookings, Opening Hours and Home Visits</h2>
+  <p>The <span class="ui">Bookings</span> page shows upcoming appointments on the left and your booking settings on the right. Customers can only book when you are open, so set your hours first.</p>
+  <h3>10.1 Hours and capacity</h3>
+  <ol>
+    <li>In <span class="ui">Customers you can serve at the same time</span>, enter how many customers you can serve at once, for example the number of chairs. A time is full when this many bookings overlap.</li>
+    <li>Under <span class="ui">Opening hours (Gambia time)</span>, tick each day you open and set the opening and closing times. Unticked days are closed. Appointments start every 30 minutes.</li>
+  </ol>
+  <figure>
+    <img src="manual-img/13-bookings.jpg" alt="Bookings page">
+    <figcaption>Figure 13: Opening hours, with two customers served at once</figcaption>
+  </figure>
+
+  <h3>10.2 Home visits</h3>
+  <ol>
+    <li>Tick <span class="ui">I also visit customers at home</span>.</li>
+    <li>Enter the <span class="ui">Travel time before and after each visit</span>. This time is kept free so you are not booked at the shop while travelling.</li>
+    <li>Under <span class="ui">Areas you travel to and your fee</span>, enter each area and its fee in dalasis. Click <span class="ui">Add an area</span> for more, or <span class="ui">Remove</span> to delete one. The fee is added to the service price. Customers in other areas are passed to you to arrange.</li>
+    <li>Click <span class="ui">Save settings</span>. The button shows <span class="ui">Saved</span> when it is done.</li>
+  </ol>
+  <figure>
+    <img src="manual-img/14-home-service.jpg" alt="Home service settings">
+    <figcaption>Figure 14: Home visits to Kololi (D150) and Brusubi (D250), saved</figcaption>
+  </figure>
+</section>
+
+<!-- ─── 11–12 ─────────────────────────────────────────────────────────────── -->
+<section>
+  <h2>11. Connecting WhatsApp</h2>
+  <p>Until WhatsApp is connected, customers cannot reach the assistant. The <span class="ui">WhatsApp</span> page shows the number you entered and whether it is connected.</p>
+  <ol>
+    <li>Check the <span class="ui">Shop number</span>. If it is wrong, click <span class="ui">Change number</span>, correct it and click <span class="ui">Save number</span>.</li>
+    <li>Make sure the number is not signed in on the WhatsApp or WhatsApp Business app on any phone.</li>
+    <li>Click <span class="ui">Send code by SMS</span>, or <span class="ui">Call me with the code</span> if the phone cannot receive texts. Meta (WhatsApp's owner) sends a 6-digit code to that number.</li>
+    <li>Type the code and click <span class="ui">Verify and connect</span>. If it does not arrive, use <span class="ui">Resend code by SMS</span>.</li>
+    <li>When the status changes to connected, customers can start messaging the number.</li>
+  </ol>
+  <figure>
+    <img src="manual-img/06-whatsapp.jpg" alt="WhatsApp connection page">
+    <figcaption>Figure 15: The WhatsApp page before connecting</figcaption>
+  </figure>
+
+  <h2>12. Inbox: Talking to Customers Yourself</h2>
+  <p>The <span class="ui">Inbox</span> lists every customer conversation. Chats that need a person are shown first, for example when a customer asked to speak to someone or the assistant could not answer.</p>
+  <ul>
+    <li>Open a chat to read the whole conversation, including what the assistant said.</li>
+    <li>Click <span class="ui">Take over chat</span> to reply yourself. The assistant stays silent in that chat until you hand it back.</li>
+    <li>Type your reply and send it. WhatsApp only allows free replies within 24 hours of the customer's last message; after that, wait for the customer to write again.</li>
+    <li>Click <span class="ui">Hand back to AI</span> when you are done. The page then shows <span class="ui">The AI assistant is replying</span>.</li>
+  </ul>
+  <figure>
+    <img src="manual-img/15-inbox-empty.jpg" alt="Empty inbox">
+    <figcaption>Figure 16: The Inbox of a new shop. Chats appear here once customers message the WhatsApp number.</figcaption>
+  </figure>
+</section>
+
+<!-- ─── 13 ────────────────────────────────────────────────────────────────── -->
+<section>
+  <h2>13. Subscription and Payment</h2>
+  <p>Every new shop starts on the <strong>Starter</strong> plan: a free 7-day trial with full access. To keep using Ordify after the trial, subscribe to the <strong>Business</strong> plan at 999 GMD per month. The Overview page shows how many trial days are left, and says when the trial has ended.</p>
+  <figure>
+    <img src="manual-img/20-subscription.jpg" alt="Subscription page">
+    <figcaption>Figure 17: The Subscription page during the trial</figcaption>
+  </figure>
+  <h3>To subscribe</h3>
+  <ol>
+    <li>Open <span class="ui">Subscription</span> and click <span class="ui">Subscribe</span> next to the Business plan.</li>
+    <li>Choose your <span class="ui">Network</span> (Wave, AfriMoney or QMoney) and enter your 9-digit mobile-money <span class="ui">Account number</span>.</li>
+    <li>Click <span class="ui">Pay 999 GMD</span>.</li>
+    <li>Approve the payment prompt on your phone. Keep the page open: it updates by itself.</li>
+    <li>When Modem Pay confirms the payment, the page shows "Payment received. Your Business plan is active."</li>
+  </ol>
+  <figure class="small">
+    <img src="manual-img/21-subscribe-dialog.jpg" alt="Subscribe dialog">
+    <figcaption>Figure 18: The checkout form. Payment stays on Ordify.</figcaption>
+  </figure>
+  <div class="note">
+    <p>If the page says "We are confirming this payment. Do not pay again.", the payment is still being checked. Do not pay a second time. Your plan only becomes active when the payment provider confirms it, never from a screenshot or a message.</p>
+  </div>
+</section>
+
+<!-- ─── 14 ────────────────────────────────────────────────────────────────── -->
+<section>
+  <h2>14. What Your Customers See</h2>
+  <p>Customers never need to install anything or create an account. They chat with your WhatsApp number as usual. The example below shows a customer of the demonstration shop bargaining for shea butter (first price D400, last price D300) and ordering it.</p>
+
+  <div class="chat">
+    <div class="msg in"><span class="who">Customer</span>Hi, do you have shea butter?</div>
+    <div class="msg out"><span class="who">Awa's Salon &amp; Beauty</span>Yes! Shea butter, 500 g: pure unrefined shea butter from Basse. It is D400 and we have it in stock.</div>
+    <div class="msg in"><span class="who">Customer</span>Can I get it for 250?</div>
+    <div class="msg out"><span class="who">Awa's Salon &amp; Beauty</span>I can't go that low, but I can do D366 for you.</div>
+    <div class="msg in"><span class="who">Customer</span>300?</div>
+    <div class="msg out"><span class="who">Awa's Salon &amp; Beauty</span>Let's meet in the middle: D332.</div>
+    <div class="msg in"><span class="who">Customer</span>300 please, I'm a regular customer.</div>
+    <div class="msg out"><span class="who">Awa's Salon &amp; Beauty</span>OK, D300 it is. This price is held for you for 24 hours. Shall I add it to your order?</div>
+    <div class="msg in"><span class="who">Customer</span>Yes, one please.</div>
+    <div class="msg out"><span class="who">Awa's Salon &amp; Beauty</span>Done: 1 × Shea butter, 500 g at D300. Pay here to confirm your order: [payment link]</div>
+  </div>
+  <p class="chat-caption">Illustration of a customer conversation. The prices follow Ordify's bargaining rules for this product; the assistant's exact wording varies.</p>
+
+  <h3>Paying</h3>
+  <p>The payment link opens a page on Ordify titled <span class="ui">Pay with mobile money</span>. The customer chooses their network, enters their account number and taps <span class="ui">Pay now</span>, then approves the prompt on their phone. When the payment is confirmed, the page says "Payment received. You can return to WhatsApp." The order is then marked paid and the reserved stock becomes sold.</p>
+
+  <h3>Booking an appointment</h3>
+  <p>For a service business, a customer can ask for a service and a time, for example "Box braids on Saturday at 11". The assistant offers free times within your opening hours and capacity, and confirms the booking. If you offer home visits, it asks for the customer's area and adds the area's fee to the price. Customers in an area you do not list are passed to you in the Inbox.</p>
+
+  <h3>Asking for a person</h3>
+  <p>A customer can ask to speak to someone at any time. The chat then moves to the top of your Inbox and the assistant stops replying until you hand it back.</p>
+</section>
+
+<!-- ─── 15 ────────────────────────────────────────────────────────────────── -->
+<section>
+  <h2>15. Troubleshooting and Frequently Asked Questions</h2>
+  <table class="fields">
+    <tr><th>Problem or question</th><th>What to do</th></tr>
+    <tr><td>The website is slow to open</td><td>The server sleeps when idle. Wait up to a minute for the first page; after that it is fast.</td></tr>
+    <tr><td>Registering says the email is already registered</td><td>That email already has an account. Click Sign in and use it, or register with a different email.</td></tr>
+    <tr><td>Services and Bookings are missing from the menu</td><td>They appear for service businesses. Change the shop's category on the Overview page, for example to Barber shop &amp; salon, and click Save.</td></tr>
+    <tr><td>The WhatsApp code did not arrive</td><td>Check the number on the WhatsApp page, then use Resend code by SMS or Call me with the code. Make sure the number is not signed in on the WhatsApp app on a phone.</td></tr>
+    <tr><td>Customers say the assistant does not reply</td><td>Check that WhatsApp shows as connected and that your trial or subscription is active. If you took over the chat, click Hand back to AI.</td></tr>
+    <tr><td>I cannot send a reply in the Inbox</td><td>More than 24 hours have passed since the customer's last message. WhatsApp only allows a free reply after the customer writes again.</td></tr>
+    <tr><td>The assistant would not go below a price</td><td>It never goes below the product's last price. Lower the last price on the Products page if you want to allow more.</td></tr>
+    <tr><td>Customers cannot book a time</td><td>Check that the day is ticked in Opening hours, the service has Customers can book it ticked, and the time is not already full.</td></tr>
+    <tr><td>A product shows as running low</td><td>Its available stock is below its Min stock alert. Add stock on the Inventory page.</td></tr>
+    <tr><td>Stock shows as reserved</td><td>A customer has ordered but not yet paid. It becomes sold when payment is confirmed.</td></tr>
+    <tr><td>My trial has ended</td><td>Open Subscription and subscribe to the Business plan (Section 13).</td></tr>
+    <tr><td>I paid but the plan is not active yet</td><td>Wait on the page; it updates once Modem Pay confirms. Do not pay again while it says it is confirming.</td></tr>
+  </table>
+
+  <div class="keep">
+  <h2>Links</h2>
+  <table class="control">
+    <tr><th>Resource</th><th>Address</th></tr>
+    <tr><td>Ordify web application</td><td><a href="https://web-gamma-nine-bzkkt7qhre.vercel.app">https://web-gamma-nine-bzkkt7qhre.vercel.app</a></td></tr>
+    <tr><td>API health check</td><td><a href="https://ordify.onrender.com/v1/health">https://ordify.onrender.com/v1/health</a></td></tr>
+    <tr><td>Source code</td><td><a href="https://github.com/colleysulayman914-sketch/ordify">https://github.com/colleysulayman914-sketch/ordify</a></td></tr>
+  </table>
+  </div>
+</section>
+
+</body>
+</html>

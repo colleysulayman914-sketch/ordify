@@ -109,6 +109,14 @@ export function ServiceForm({
         />
         Customers can book it
       </label>
+      <label className="admin-form-grid__full product-edit__toggle">
+        <input
+          type="checkbox"
+          name="availableAtHome"
+          defaultChecked={service?.availableAtHome ?? true}
+        />
+        Can be booked as a home visit (when home service is on)
+      </label>
       <div className="admin-form-grid__full">
         {state.error !== null ? (
           <p role="alert" className="whatsapp-connect__error">

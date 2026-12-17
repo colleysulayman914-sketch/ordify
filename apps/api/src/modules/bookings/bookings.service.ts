@@ -4,7 +4,11 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { BookingStatus, type Prisma } from '../../generated/prisma/client';
+import {
+  BookingStatus,
+  MessageDirection,
+  type Prisma,
+} from '../../generated/prisma/client';
 import { newId } from '../../common/ids';
 import { PrismaService } from '../../common/prisma';
 import { WhatsAppClient } from '../whatsapp/whatsapp.client';
@@ -14,12 +18,21 @@ import {
   checkSlot,
   formatClock,
   formatDateTime,
+  occupiedRange,
   parseClock,
   parseDate,
   parseDateTime,
   startOfDay,
   type DayHours,
 } from './booking-slots';
+import {
+  findHomeArea,
+  locationFromMessage,
+  mapsLink,
+  parseHomeAreas,
+  type HomeServiceArea,
+  type SharedLocation,
+} from './home-service';
 import type {
   CreateServiceDto,
   UpdateBookingSettingsDto,
@@ -27,6 +40,17 @@ import type {
 } from './dto/bookings.dto';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** Longest travel time a shop can set; widens the day's booking lookup. */
+export const MAX_TRAVEL_MINUTES = 180;
+/** How far back a shared location still counts for a new home booking. */
+const LOCATION_LOOKBACK_MS = 2 * DAY_MS;
+
+export interface HomeVisitInput {
+  area: string;
+  address?: string;
+  latitude?: number;
+  longitude?: number;
+}
 const WEEKDAYS = [
   'Sunday',
   'Monday',
@@ -65,6 +89,7 @@ export class BookingsService {
         priceCents: dto.priceCents,
         durationMinutes: dto.durationMinutes,
         active: dto.active ?? true,
+        availableAtHome: dto.availableAtHome ?? true,
       },
     });
   }
@@ -87,6 +112,9 @@ export class BookingsService {
           ? { durationMinutes: dto.durationMinutes }
           : {}),
         ...(dto.active !== undefined ? { active: dto.active } : {}),
+        ...(dto.availableAtHome !== undefined
+          ? { availableAtHome: dto.availableAtHome }
+          : {}),
       },
     });
   }
@@ -120,7 +148,12 @@ export class BookingsService {
     const [business, hours] = await Promise.all([
       this.prisma.business.findUnique({
         where: { id: businessId },
-        select: { bookingCapacity: true },
+        select: {
+          bookingCapacity: true,
+          homeServiceEnabled: true,
+          homeServiceTravelMinutes: true,
+          homeServiceAreas: true,
+        },
       }),
       this.prisma.openingHours.findMany({ where: { businessId } }),
     ]);
@@ -128,6 +161,11 @@ export class BookingsService {
     const byDay = new Map(hours.map((h) => [h.weekday, h]));
     return {
       capacity: business.bookingCapacity,
+      homeService: {
+        enabled: business.homeServiceEnabled,
+        travelMinutes: business.homeServiceTravelMinutes,
+        areas: parseHomeAreas(business.homeServiceAreas),
+      },
       hours: WEEKDAYS.map((name, weekday) => {
         const row = byDay.get(weekday);
         return {
@@ -155,11 +193,49 @@ export class BookingsService {
       rows.push({ weekday: day.weekday, opensAt, closesAt });
     }
 
+    const areas = dto.homeServiceAreas?.map((a) => ({
+      area: a.area.trim(),
+      feeCents: a.feeCents,
+    }));
+    if (areas !== undefined) {
+      const names = areas.map((a) => a.area.toLowerCase());
+      if (names.some((n) => n.length === 0)) {
+        throw new BadRequestException('Give every home service area a name.');
+      }
+      if (new Set(names).size !== names.length) {
+        throw new BadRequestException(
+          'Each home service area can only be listed once.',
+        );
+      }
+    }
+    if (
+      dto.homeServiceEnabled === true &&
+      areas !== undefined &&
+      areas.length === 0
+    ) {
+      throw new BadRequestException(
+        'Add at least one area you travel to, with its fee, to offer home service.',
+      );
+    }
+
+    const businessData: Prisma.BusinessUpdateInput = {
+      ...(dto.capacity !== undefined ? { bookingCapacity: dto.capacity } : {}),
+      ...(dto.homeServiceEnabled !== undefined
+        ? { homeServiceEnabled: dto.homeServiceEnabled }
+        : {}),
+      ...(dto.homeServiceTravelMinutes !== undefined
+        ? { homeServiceTravelMinutes: dto.homeServiceTravelMinutes }
+        : {}),
+      ...(areas !== undefined
+        ? { homeServiceAreas: areas as unknown as Prisma.InputJsonValue }
+        : {}),
+    };
+
     await this.prisma.$transaction(async (tx) => {
-      if (dto.capacity !== undefined) {
+      if (Object.keys(businessData).length > 0) {
         await tx.business.update({
           where: { id: businessId },
-          data: { bookingCapacity: dto.capacity },
+          data: businessData,
         });
       }
       if (dto.hours !== undefined) {
@@ -182,6 +258,7 @@ export class BookingsService {
     serviceId: string,
     dateText: string,
     now: Date = new Date(),
+    atHome = false,
   ) {
     const day = parseDate(dateText);
     if (day === null) {
@@ -189,6 +266,9 @@ export class BookingsService {
     }
     const service = await this.getService(businessId, serviceId);
     if (!service.active) throw new NotFoundException('Service not found.');
+    const travelMinutes = atHome
+      ? (await this.homeServiceFor(businessId, service)).travelMinutes
+      : 0;
     const { hours, capacity, existing } = await this.dayContext(
       this.prisma,
       businessId,
@@ -197,6 +277,7 @@ export class BookingsService {
     const slots = availableSlots({
       day,
       durationMinutes: service.durationMinutes,
+      bufferMinutes: travelMinutes,
       hours,
       capacity,
       existing,
@@ -205,6 +286,7 @@ export class BookingsService {
     return {
       service: summarizeService(service),
       date: dateText,
+      atHome,
       weekday: WEEKDAYS[day.getUTCDay()],
       open: hours !== null,
       opensAt: hours !== null ? formatClock(hours.opensAt) : null,
@@ -223,6 +305,10 @@ export class BookingsService {
     serviceId: string;
     startsAt: string;
     note?: string;
+    /** Set for a home visit. */
+    home?: HomeVisitInput;
+    /** Where to look for a location the customer shared. */
+    conversationId?: string;
     now?: Date;
   }) {
     const startsAt = parseDateTime(input.startsAt);
@@ -232,6 +318,13 @@ export class BookingsService {
     const service = await this.getService(input.businessId, input.serviceId);
     if (!service.active) throw new NotFoundException('Service not found.');
     const now = input.now ?? new Date();
+    const home =
+      input.home !== undefined
+        ? await this.resolveHomeVisit(input.businessId, service, input.home, {
+            conversationId: input.conversationId,
+            now,
+          })
+        : null;
 
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${input.businessId}))`;
@@ -243,6 +336,7 @@ export class BookingsService {
       const problem = checkSlot({
         startsAt,
         durationMinutes: service.durationMinutes,
+        bufferMinutes: home?.travelMinutes ?? 0,
         hours,
         capacity,
         existing,
@@ -264,6 +358,18 @@ export class BookingsService {
           priceCents: service.priceCents,
           currency: service.currency,
           note: input.note?.trim().slice(0, 500) || null,
+          ...(home !== null
+            ? {
+                atHome: true,
+                homeArea: home.area.area,
+                homeAddress: home.address,
+                homeLatitude: home.location?.latitude ?? null,
+                homeLongitude: home.location?.longitude ?? null,
+                homeMapUrl: home.location?.mapUrl ?? null,
+                homeFeeCents: home.area.feeCents,
+                travelMinutes: home.travelMinutes,
+              }
+            : {}),
         },
       });
       return { ...booking, service };
@@ -285,10 +391,10 @@ export class BookingsService {
   }
 
   /** Dashboard list, from a day onwards (default: today). */
-  listBookings(businessId: string, fromText?: string, now = new Date()) {
+  async listBookings(businessId: string, fromText?: string, now = new Date()) {
     const from =
       (fromText !== undefined ? parseDate(fromText) : null) ?? startOfDay(now);
-    return this.prisma.booking.findMany({
+    const bookings = await this.prisma.booking.findMany({
       where: { businessId, startsAt: { gte: from } },
       include: {
         service: { select: { id: true, name: true } },
@@ -297,6 +403,10 @@ export class BookingsService {
       orderBy: { startsAt: 'asc' },
       take: 200,
     });
+    return bookings.map((booking) => ({
+      ...booking,
+      mapUrl: booking.atHome ? mapsLink(booking) : null,
+    }));
   }
 
   /**
@@ -368,10 +478,13 @@ export class BookingsService {
         where: {
           businessId,
           status: BookingStatus.CONFIRMED,
-          startsAt: { lt: new Date(day.getTime() + DAY_MS) },
-          endsAt: { gt: day },
+          // Widened so a home visit's travel time spilling into this day counts.
+          startsAt: {
+            lt: new Date(day.getTime() + DAY_MS + MAX_TRAVEL_MINUTES * 60_000),
+          },
+          endsAt: { gt: new Date(day.getTime() - MAX_TRAVEL_MINUTES * 60_000) },
         },
-        select: { startsAt: true, endsAt: true },
+        select: { startsAt: true, endsAt: true, travelMinutes: true },
       }),
     ]);
     return {
@@ -380,8 +493,103 @@ export class BookingsService {
         hoursRow === null
           ? null
           : { opensAt: hoursRow.opensAt, closesAt: hoursRow.closesAt },
-      existing: bookings,
+      existing: bookings.map(occupiedRange),
     };
+  }
+
+  // ─── Home visits ───────────────────────────────────────────────────────
+
+  /** What the AI needs to offer home visits; null when the shop doesn't. */
+  async homeServiceInfo(businessId: string) {
+    const business = await this.prisma.business.findUnique({
+      where: { id: businessId },
+      select: {
+        homeServiceEnabled: true,
+        homeServiceTravelMinutes: true,
+        homeServiceAreas: true,
+      },
+    });
+    if (business === null || !business.homeServiceEnabled) return null;
+    const areas = parseHomeAreas(business.homeServiceAreas);
+    if (areas.length === 0) return null;
+    return { travelMinutes: business.homeServiceTravelMinutes, areas };
+  }
+
+  private async homeServiceFor(
+    businessId: string,
+    service: { name: string; availableAtHome: boolean },
+  ): Promise<{ travelMinutes: number; areas: HomeServiceArea[] }> {
+    const info = await this.homeServiceInfo(businessId);
+    if (info === null) {
+      throw new BadRequestException('This shop does not offer home visits.');
+    }
+    if (!service.availableAtHome) {
+      throw new BadRequestException(
+        `${service.name} is only available at the shop, not as a home visit.`,
+      );
+    }
+    return info;
+  }
+
+  /**
+   * Area, fee and where to go for a home visit. The fee always comes from
+   * the shop's own settings. Without coordinates from the AI, the latest
+   * location the customer shared in this chat (pin or map link) is used.
+   */
+  private async resolveHomeVisit(
+    businessId: string,
+    service: { name: string; availableAtHome: boolean },
+    home: HomeVisitInput,
+    ctx: { conversationId?: string; now: Date },
+  ) {
+    const info = await this.homeServiceFor(businessId, service);
+    const area = findHomeArea(info.areas, home.area);
+    if (area === undefined) {
+      throw new BadRequestException(
+        `The shop doesn't travel to "${home.area}". Areas served: ${info.areas.map((a) => a.area).join(', ')}.`,
+      );
+    }
+
+    let location: SharedLocation | null =
+      home.latitude !== undefined && home.longitude !== undefined
+        ? { latitude: home.latitude, longitude: home.longitude }
+        : null;
+    if (location === null && ctx.conversationId !== undefined) {
+      location = await this.latestSharedLocation(ctx.conversationId, ctx.now);
+    }
+
+    const address =
+      [home.address?.trim(), location?.label]
+        .filter((part): part is string => part !== undefined && part !== '')
+        .join(' · ')
+        .slice(0, 500) || null;
+    if (address === null && location === null) {
+      throw new BadRequestException(
+        'Ask the customer for their address or a landmark, or to share their location on WhatsApp, before booking a home visit.',
+      );
+    }
+    return { area, address, location, travelMinutes: info.travelMinutes };
+  }
+
+  private async latestSharedLocation(
+    conversationId: string,
+    now: Date,
+  ): Promise<SharedLocation | null> {
+    const messages = await this.prisma.message.findMany({
+      where: {
+        conversationId,
+        direction: MessageDirection.INBOUND,
+        createdAt: { gte: new Date(now.getTime() - LOCATION_LOOKBACK_MS) },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 30,
+      select: { body: true, rawPayload: true },
+    });
+    for (const message of messages) {
+      const location = locationFromMessage(message);
+      if (location !== null) return location;
+    }
+    return null;
   }
 }
 
@@ -392,6 +600,7 @@ export function summarizeService(service: {
   priceCents: number;
   currency: string;
   durationMinutes: number;
+  availableAtHome?: boolean;
 }) {
   return {
     id: service.id,
@@ -400,5 +609,8 @@ export function summarizeService(service: {
     priceCents: service.priceCents,
     currency: service.currency,
     durationMinutes: service.durationMinutes,
+    ...(service.availableAtHome !== undefined
+      ? { availableAtHome: service.availableAtHome }
+      : {}),
   };
 }

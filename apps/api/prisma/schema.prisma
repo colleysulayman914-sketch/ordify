@@ -175,6 +175,30 @@ enum BusinessCategory {
   @@map("business_category")
 }
 
+/// Ways a shop accepts payment, shown to the AI so it can answer "can I pay cash?".
+enum AcceptedPayment {
+  PAYMENT_LINK
+  CASH_ON_DELIVERY
+  MOBILE_MONEY
+  BANK_TRANSFER
+
+  @@map("accepted_payment")
+}
+
+/// Languages the shop's staff speak with customers.
+enum ShopLanguage {
+  ENGLISH
+  WOLOF
+  MANDINKA
+  FULA
+  JOLA
+  SERAHULE
+  FRENCH
+  ARABIC
+
+  @@map("shop_language")
+}
+
 model User {
   id           String       @id @db.Uuid
   email        String       @unique @db.VarChar(255)
@@ -197,6 +221,12 @@ model Business {
   category              BusinessCategory @default(OTHER)
   /// How many customers a service business can serve at the same time (chairs, beds...).
   bookingCapacity       Int      @default(1) @map("booking_capacity")
+  /// Service businesses that also visit customers at home (barbers, braiders...).
+  homeServiceEnabled    Boolean  @default(false) @map("home_service_enabled")
+  /// Time blocked before and after a home visit for travelling.
+  homeServiceTravelMinutes Int   @default(30) @map("home_service_travel_minutes")
+  /// Areas the shop travels to and its fee for each: [{ "area": "...", "feeCents": 10000 }].
+  homeServiceAreas      Json     @default("[]") @map("home_service_areas")
   whatsappPhoneNumberId String?  @unique @map("whatsapp_phone_number_id") @db.VarChar(64)
   /// Digits only, e.g. "220".
   whatsappCountryCode   String?  @map("whatsapp_country_code") @db.VarChar(4)
@@ -205,6 +235,22 @@ model Business {
   whatsappStatus        WhatsAppConnectionStatus @default(NOT_STARTED) @map("whatsapp_status")
   whatsappDisplayName   String?  @map("whatsapp_display_name") @db.VarChar(255)
   whatsappConnectedAt   DateTime? @map("whatsapp_connected_at") @db.Timestamptz(6)
+
+  // Shop profile, written by the owner and given to the AI assistant.
+  description       String?           @db.VarChar(500)
+  /// Area and street, e.g. "Kairaba Avenue, Serrekunda".
+  address           String?           @db.VarChar(255)
+  /// Something customers recognise, e.g. "opposite the Total petrol station".
+  landmark          String?           @db.VarChar(255)
+  /// Delivery areas, fees and pickup, in the owner's words.
+  deliveryInfo      String?           @map("delivery_info") @db.VarChar(1000)
+  acceptedPayments  AcceptedPayment[] @default([]) @map("accepted_payments")
+  /// Returns, refunds, exchanges or booking deposits, in the owner's words.
+  policies          String?           @db.VarChar(1000)
+  languages         ShopLanguage[]    @default([])
+  /// Owner-written questions and answers: [{ "question": "...", "answer": "..." }].
+  faqs              Json              @default("[]")
+
   createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -548,6 +594,8 @@ model Service {
   currency        String   @default("GMD") @db.VarChar(3)
   durationMinutes Int      @map("duration_minutes")
   active          Boolean  @default(true)
+  /// Can be booked as a home visit when the shop offers home service.
+  availableAtHome Boolean  @default(true) @map("available_at_home")
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -586,6 +634,19 @@ model Booking {
   priceCents Int           @map("price_cents")
   currency   String        @default("GMD") @db.VarChar(3)
   note       String?       @db.VarChar(500)
+
+  // Home visits. priceCents stays the service price; the fee is extra.
+  atHome        Boolean @default(false) @map("at_home")
+  homeArea      String? @map("home_area") @db.VarChar(100)
+  /// Address, directions or landmark in the customer's words.
+  homeAddress   String? @map("home_address") @db.VarChar(500)
+  homeLatitude  Float?  @map("home_latitude")
+  homeLongitude Float?  @map("home_longitude")
+  /// A shared map link Ordify couldn't read coordinates from (e.g. a short link).
+  homeMapUrl    String? @map("home_map_url") @db.VarChar(500)
+  homeFeeCents  Int     @default(0) @map("home_fee_cents")
+  /// Travel time blocked before and after the visit, copied from the shop.
+  travelMinutes Int     @default(0) @map("travel_minutes")
   createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt  DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 

@@ -36,6 +36,10 @@ export class CreateServiceDto {
   @IsOptional()
   @IsBoolean()
   active?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  availableAtHome?: boolean;
 }
 
 export class UpdateServiceDto {
@@ -63,6 +67,25 @@ export class UpdateServiceDto {
   @IsOptional()
   @IsBoolean()
   active?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  availableAtHome?: boolean;
+}
+
+export const MAX_HOME_AREAS = 30;
+
+export class HomeServiceAreaDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(100)
+  area!: string;
+
+  /** Home visit fee for this area, in bututs. */
+  @IsInt()
+  @Min(0)
+  @Max(10_000_000)
+  feeCents!: number;
 }
 
 const CLOCK = /^\d{1,2}:\d{2}$/;
@@ -99,4 +122,22 @@ export class UpdateBookingSettingsDto {
   @ValidateNested({ each: true })
   @Type(() => OpeningDayDto)
   hours?: OpeningDayDto[];
+
+  @IsOptional()
+  @IsBoolean()
+  homeServiceEnabled?: boolean;
+
+  /** Blocked before and after each home visit for travelling. */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(180)
+  homeServiceTravelMinutes?: number;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_HOME_AREAS)
+  @ValidateNested({ each: true })
+  @Type(() => HomeServiceAreaDto)
+  homeServiceAreas?: HomeServiceAreaDto[];
 }

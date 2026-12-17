@@ -1,26 +1,41 @@
-import { SectionHeader } from '@/components/marketing/SectionHeader';
-
+/** Setup is a real sequence, so these steps are numbered. */
 const steps = [
-  { title: 'Create your shop', description: 'Register, add your business, and set up products and categories in minutes.' },
-  { title: 'Activate subscription', description: 'Pay the monthly platform fee on Ordify with Modem Pay to unlock commerce and WhatsApp AI.' },
-  { title: 'Connect WhatsApp', description: 'Link your WhatsApp Business number and let the AI assistant handle customer chats.' },
-  { title: 'Sell & fulfil', description: 'Customers order in chat, pay on an Ordify checkout screen, and you manage inventory from the dashboard.' },
+  {
+    title: 'Create your shop',
+    text: 'Register, name your shop and pick what you sell, from groceries to haircuts.',
+  },
+  {
+    title: 'Connect your WhatsApp number',
+    text: 'Enter the number customers will message. We text it a 6-digit code to confirm it is yours.',
+  },
+  {
+    title: 'Add what you sell',
+    text: 'Products with prices and stock, or services with prices, durations and opening hours.',
+  },
+  {
+    title: 'Share your number',
+    text: 'Put it on your sign, your status and your bags. Ordify takes the chats from there.',
+  },
 ];
 
 export function ProcessSection() {
   return (
-    <section id="how-it-works" className="section-padding bg-white">
-      <div className="container-marketing">
-        <SectionHeader badge="How it works" title="A path from setup to sales" description="Get your WhatsApp shop live in four straightforward steps." />
-        <div className="section-grid mx-auto mt-10 max-w-5xl md:mt-14">
+    <section id="setup" className="mk-section mk-section--ink" aria-labelledby="setup-title">
+      <div className="mk-wrap">
+        <h2 id="setup-title" className="mk-h2 mk-section__title">
+          Open for business in an afternoon.
+        </h2>
+        <ol className="mk-steps">
           {steps.map((step, i) => (
-            <div key={step.title} className="rounded-3xl border border-[var(--border)] bg-[var(--bg-light)] p-6">
-              <span className="process-step__number">{i + 1}</span>
-              <h3 className="process-step__title">{step.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">{step.description}</p>
-            </div>
+            <li key={step.title} className="mk-step">
+              <span className="mk-step__n" aria-hidden="true">
+                {i + 1}
+              </span>
+              <h3 className="mk-step__title">{step.title}</h3>
+              <p className="mk-step__text">{step.text}</p>
+            </li>
           ))}
-        </div>
+        </ol>
       </div>
     </section>
   );

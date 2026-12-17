@@ -5,19 +5,19 @@ import {
 } from '@nestjs/common';
 import {
   BillingInterval,
-  type BusinessCategory,
+  type Business,
   BusinessRole,
   PlatformRole,
   Prisma,
   SubscriptionPlanTier,
   SubscriptionStatus,
-  type WhatsAppConnectionStatus,
 } from '../../generated/prisma/client';
 import { newId } from '../../common/ids';
 import { PrismaService } from '../../common/prisma';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import type { CreateBusinessDto } from './dto/create-business.dto';
 import type { UpdateBusinessDto } from './dto/update-business.dto';
+import { profileUpdateData, toProfile } from './business-profile';
 import { NUMBER_TAKEN_MESSAGE } from './whatsapp-connection.service';
 import { formatWhatsAppPhone, parseWhatsAppPhone } from './whatsapp-phone';
 
@@ -161,32 +161,25 @@ export class BusinessesService {
       data: {
         ...(dto.name !== undefined ? { name: dto.name } : {}),
         ...(dto.category !== undefined ? { category: dto.category } : {}),
+        ...profileUpdateData(dto),
       },
     });
   }
 
-  private withSubscriptionSummary(business: {
-    id: string;
-    name: string;
-    slug: string;
-    category: BusinessCategory;
-    whatsappPhoneNumberId: string | null;
-    whatsappCountryCode: string | null;
-    whatsappPhoneNumber: string | null;
-    whatsappStatus: WhatsAppConnectionStatus;
-    createdAt: Date;
-    updatedAt: Date;
-    subscription: {
-      status: SubscriptionStatus;
-      planTier: SubscriptionPlanTier;
-      billingInterval: BillingInterval | null;
-      amountCents: number;
-      currency: string;
-      trialEndsAt: Date | null;
-      currentPeriodStart: Date | null;
-      currentPeriodEnd: Date | null;
-    } | null;
-  }) {
+  private withSubscriptionSummary(
+    business: Business & {
+      subscription: {
+        status: SubscriptionStatus;
+        planTier: SubscriptionPlanTier;
+        billingInterval: BillingInterval | null;
+        amountCents: number;
+        currency: string;
+        trialEndsAt: Date | null;
+        currentPeriodStart: Date | null;
+        currentPeriodEnd: Date | null;
+      } | null;
+    },
+  ) {
     const sub = business.subscription;
 
     return {
@@ -200,6 +193,7 @@ export class BusinessesService {
         business.whatsappPhoneNumber,
       ),
       whatsappStatus: business.whatsappStatus,
+      profile: toProfile(business),
       createdAt: business.createdAt,
       updatedAt: business.updatedAt,
       subscription: sub === null ? null : this.subscriptions.summarize(sub),

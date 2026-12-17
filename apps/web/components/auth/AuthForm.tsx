@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { toast } from 'react-toastify';
 import { EyeIcon, EyeOffIcon } from '@/components/icons/EyeIcon';
 import { Logo } from '@/components/marketing/Logo';
+import { rememberPendingBusinessName } from '@/lib/pending-business';
 
 export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   const router = useRouter();
@@ -43,6 +44,11 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
         return;
       }
 
+      if (mode === 'register') {
+        // The account belongs to the person; the shop is created on the next
+        // screen, which picks this name up.
+        rememberPendingBusinessName(String(form.get('businessName') ?? ''));
+      }
       toast.success(mode === 'login' ? 'Signed in successfully' : 'Account created successfully');
       const data = (await res.json().catch(() => null)) as {
         redirectTo?: string;
@@ -69,10 +75,24 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
       <p className="auth-card__subtitle">{mode === 'login' ? 'Access your business dashboard.' : 'Start selling on WhatsApp today.'}</p>
       <form className="auth-form" onSubmit={(e) => void onSubmit(e)}>
         {mode === 'register' && (
-          <div className="auth-field">
-            <label className="label" htmlFor="name">Name</label>
-            <input className="input" id="name" name="name" required autoComplete="name" />
-          </div>
+          <>
+            <div className="auth-field">
+              <label className="label" htmlFor="businessName">Business name</label>
+              <input
+                className="input"
+                id="businessName"
+                name="businessName"
+                required
+                minLength={2}
+                autoComplete="organization"
+                placeholder="e.g. Fatou's Fresh Market"
+              />
+            </div>
+            <div className="auth-field">
+              <label className="label" htmlFor="name">Your name</label>
+              <input className="input" id="name" name="name" required autoComplete="name" />
+            </div>
+          </>
         )}
         <div className="auth-field">
           <label className="label" htmlFor="email">Email</label>

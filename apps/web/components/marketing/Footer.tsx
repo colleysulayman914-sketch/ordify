@@ -3,33 +3,22 @@ import { Logo } from '@/components/marketing/Logo';
 
 export function Footer() {
   return (
-    <footer className="site-footer border-t border-[var(--border)] bg-white">
-      <div className="container-marketing grid gap-10 md:grid-cols-3">
-        <div>
+    <footer className="mk-footer">
+      <div className="mk-wrap mk-footer__row">
+        <div className="mk-footer__brand">
           <Logo size="footer" />
-          <p className="mt-4 max-w-xs text-sm leading-relaxed text-[var(--text-muted)]">
-            AI-powered WhatsApp commerce for growing businesses.
-          </p>
+          <p>Sell and take bookings on WhatsApp. Made for shops in The Gambia.</p>
         </div>
-        <div>
-          <p className="font-semibold text-[var(--text-dark)]">Product</p>
-          <ul className="mt-4 space-y-2 text-sm text-[var(--text-muted)]">
-            <li><a href="#features">Features</a></li>
-            <li><a href="#how-it-works">How it works</a></li>
-            <li><a href="#pricing">Pricing</a></li>
-          </ul>
-        </div>
-        <div>
-          <p className="font-semibold text-[var(--text-dark)]">Account</p>
-          <ul className="mt-4 space-y-2 text-sm text-[var(--text-muted)]">
-            <li><Link href="/login">Sign in</Link></li>
-            <li><Link href="/register">Register</Link></li>
-          </ul>
-        </div>
+        <nav className="mk-footer__links" aria-label="Footer">
+          <Link href="/#what-it-does">What it does</Link>
+          <Link href="/#setup">Setup</Link>
+          <Link href="/#pricing">Pricing</Link>
+          <Link href="/login">Sign in</Link>
+          <Link href="/register">Create an account</Link>
+          <Link href="/privacy">Privacy</Link>
+        </nav>
       </div>
-      <p className="container-marketing mt-10 border-t border-[var(--border)] pt-8 text-center text-xs text-[var(--text-muted)]">
-        © {new Date().getFullYear()} Ordify.
-      </p>
+      <p className="mk-wrap mk-footer__legal">© {new Date().getFullYear()} Ordify</p>
     </footer>
   );
 }

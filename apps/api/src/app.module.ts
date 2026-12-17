@@ -22,6 +22,7 @@ import { SubscriptionsModule } from './modules/subscriptions/subscriptions.modul
 import { WhatsAppModule } from './modules/whatsapp/whatsapp.module';
 import { ConversationsModule } from './modules/conversations/conversations.module';
 import { BookingsModule } from './modules/bookings/bookings.module';
+import { KeepAliveModule } from './modules/keep-alive/keep-alive.module';
 
 @Module({
   // Import order is intentional. Only AppConfigModule is @Global().
@@ -49,6 +50,7 @@ import { BookingsModule } from './modules/bookings/bookings.module';
     WhatsAppModule,
     ConversationsModule,
     BookingsModule,
+    KeepAliveModule,
   ],
   controllers: [AppController],
   providers: [AppService],

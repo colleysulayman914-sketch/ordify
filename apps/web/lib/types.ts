@@ -23,9 +23,40 @@ export type Business = {
   /** Formatted for display, e.g. "+220 765 4321". */
   whatsappPhoneNumber: string | null;
   whatsappStatus: WhatsAppConnectionStatus;
+  profile: BusinessProfile;
   createdAt: string;
   updatedAt: string;
   subscription: SubscriptionSummary | null;
+};
+
+export type AcceptedPayment =
+  | 'PAYMENT_LINK'
+  | 'CASH_ON_DELIVERY'
+  | 'MOBILE_MONEY'
+  | 'BANK_TRANSFER';
+
+export type ShopLanguage =
+  | 'ENGLISH'
+  | 'WOLOF'
+  | 'MANDINKA'
+  | 'FULA'
+  | 'JOLA'
+  | 'SERAHULE'
+  | 'FRENCH'
+  | 'ARABIC';
+
+export type BusinessFaq = { question: string; answer: string };
+
+/** What the owner tells the AI assistant about the shop. */
+export type BusinessProfile = {
+  description: string | null;
+  address: string | null;
+  landmark: string | null;
+  deliveryInfo: string | null;
+  acceptedPayments: AcceptedPayment[];
+  policies: string | null;
+  languages: ShopLanguage[];
+  faqs: BusinessFaq[];
 };
 
 export type Service = {
@@ -36,10 +67,18 @@ export type Service = {
   currency: string;
   durationMinutes: number;
   active: boolean;
+  availableAtHome: boolean;
 };
+
+export type HomeServiceArea = { area: string; feeCents: number };
 
 export type BookingSettings = {
   capacity: number;
+  homeService: {
+    enabled: boolean;
+    travelMinutes: number;
+    areas: HomeServiceArea[];
+  };
   hours: Array<{
     weekday: number;
     name: string;
@@ -57,6 +96,12 @@ export type BookingRow = {
   priceCents: number;
   currency: string;
   note: string | null;
+  atHome: boolean;
+  homeArea: string | null;
+  homeAddress: string | null;
+  homeFeeCents: number;
+  /** Google Maps link to the customer's shared location, for home visits. */
+  mapUrl: string | null;
   service: { id: string; name: string };
   customer: { id: string; name: string | null; phone: string };
 };

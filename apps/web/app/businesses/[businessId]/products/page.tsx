@@ -15,7 +15,10 @@ type PageProps = {
 };
 
 function formatPrice(cents: number, currency: string) {
-  const amount = (cents / 100).toFixed(2);
+  const amount = (cents / 100).toLocaleString('en-US', {
+    minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  });
   if (currency === 'GMD') return `D${amount}`;
   if (currency === 'USD') return `$${amount}`;
   return `${amount} ${currency}`;
@@ -31,17 +34,6 @@ function formatDate(iso: string) {
 
 function shortId(id: string) {
   return `#${id.replace(/-/g, '').slice(-6).toUpperCase()}`;
-}
-
-function MiniBars({ tone }: { tone: 'teal' | 'orange' }) {
-  const heights = tone === 'teal' ? [40, 70, 55, 85, 60, 75] : [55, 40, 70, 45, 80, 50];
-  return (
-    <span className={`products-stat__bars products-stat__bars--${tone}`} aria-hidden>
-      {heights.map((h, i) => (
-        <span key={i} style={{ height: `${h}%` }} />
-      ))}
-    </span>
-  );
 }
 
 function buildProductsHref(
@@ -62,6 +54,7 @@ export default async function ProductsPage({ params, searchParams }: PageProps) 
   await requireActiveSubscription(businessId);
 
   const page = Math.max(1, Number.parseInt(pageRaw, 10) || 1);
+  const filtering = q.trim().length > 0 || categoryId.length > 0;
   const query = new URLSearchParams({
     page: String(page),
     pageSize: String(PAGE_SIZE),
@@ -87,24 +80,22 @@ export default async function ProductsPage({ params, searchParams }: PageProps) 
       <PageHeader
         title="Products"
         crumbs={[
-          { label: 'Ecommerce', href: `/businesses/${businessId}` },
+          { label: 'Overview', href: `/businesses/${businessId}` },
           { label: 'Products' },
         ]}
         action={
           <div className="products-header-stats">
             <div className="products-stat">
-              <MiniBars tone="teal" />
               <div>
-                <p className="products-stat__label">Active</p>
+                <p className="products-stat__label">Published</p>
                 <p className="products-stat__value products-stat__value--teal">
                   {summary.activeCount.toLocaleString()}
                 </p>
               </div>
             </div>
             <div className="products-stat">
-              <MiniBars tone="orange" />
               <div>
-                <p className="products-stat__label">In stock</p>
+                <p className="products-stat__label">Units in stock</p>
                 <p className="products-stat__value products-stat__value--orange">
                   {summary.stockTotal.toLocaleString()}
                 </p>
@@ -117,19 +108,15 @@ export default async function ProductsPage({ params, searchParams }: PageProps) 
       <div className="admin-main">
         <section className="products-toolbar">
           <div className="products-toolbar__intro">
-            <div className="products-toolbar__icon" aria-hidden>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                <path d="M6 7h12l-1 13H7L6 7Z" strokeLinejoin="round" />
-                <path d="M9 7a3 3 0 016 0" strokeLinecap="round" />
-              </svg>
-            </div>
             <div>
               <div className="products-toolbar__title-row">
-                <h2 className="products-toolbar__title">Ecommerce Products</h2>
-                <span className="products-toolbar__pill">Manage Products</span>
+                <h2 className="products-toolbar__title">Your catalogue</h2>
               </div>
               <p className="products-toolbar__meta">
-                Found Total {total.toLocaleString()} Product{total === 1 ? '' : 's'}
+                {total.toLocaleString()} product{total === 1 ? '' : 's'}
+                {filtering
+                  ? ` ${total === 1 ? 'matches' : 'match'} your search`
+                  : ''}
               </p>
             </div>
           </div>
@@ -142,7 +129,7 @@ export default async function ProductsPage({ params, searchParams }: PageProps) 
                 type="search"
                 name="q"
                 defaultValue={q}
-                placeholder="Product Name..."
+                placeholder="Search products"
                 aria-label="Product name"
               />
               <select
@@ -151,7 +138,7 @@ export default async function ProductsPage({ params, searchParams }: PageProps) 
                 defaultValue={categoryId}
                 aria-label="Product category"
               >
-                <option value="">Product Category</option>
+                <option value="">All categories</option>
                 {categories.map((category) => (
                   <option key={category.id} value={category.id}>
                     {category.name}
@@ -171,9 +158,13 @@ export default async function ProductsPage({ params, searchParams }: PageProps) 
 
         <section className="admin-panel products-listing">
           <div className="products-listing__head">
-            <h2 className="admin-panel__title">Product Listing</h2>
+            <h2 className="admin-panel__title">Products</h2>
             <p className="products-listing__count">
-              Showing {from} to {to} of {total} entries
+              {total === 0
+                ? filtering
+                  ? 'No matches'
+                  : 'None yet'
+                : `${from}–${to} of ${total}`}
             </p>
           </div>
 
@@ -183,11 +174,11 @@ export default async function ProductsPage({ params, searchParams }: PageProps) 
                 <tr>
                   <th>ID</th>
                   <th>Image</th>
-                  <th>Product Name</th>
+                  <th>Product</th>
                   <th>Category</th>
                   <th>Price</th>
-                  <th>Quantity</th>
-                  <th>Created Date</th>
+                  <th>In stock</th>
+                  <th>Added</th>
                   <th>Status</th>
                   <th>Actions</th>
                 </tr>
@@ -196,7 +187,9 @@ export default async function ProductsPage({ params, searchParams }: PageProps) 
                 {items.length === 0 && (
                   <tr>
                     <td colSpan={9} className="products-table__empty">
-                      No products yet. Use Add Product to create your first item.
+                      {filtering
+                        ? 'No products match this search. Try another name or category.'
+                        : 'No products yet. Add your first one and customers can start asking for it on WhatsApp.'}
                     </td>
                   </tr>
                 )}
@@ -238,7 +231,7 @@ export default async function ProductsPage({ params, searchParams }: PageProps) 
                             : 'products-status--draft'
                         }`}
                       >
-                        {product.active ? 'Approved' : 'Not Published'}
+                        {product.active ? 'Published' : 'Hidden'}
                       </span>
                     </td>
                     <td className="products-table__actions-cell">

@@ -1,20 +1,19 @@
-import { Button } from '@/components/ui/Button';
+import Link from 'next/link';
 
 export function CtaSection() {
   return (
-    <section className="section-padding">
-      <div className="container-marketing">
-        <div className="cta-band">
-          <h2 className="cta-band__title">
-            Ready to sell on WhatsApp?<span className="dot dot--title" />
-          </h2>
-          <p className="cta-band__text">
-            Create your account, set up your shop, and start accepting orders through conversational AI today.
-          </p>
-          <div className="cta-band__actions">
-            <Button href="/register">Get started</Button>
-            <Button href="/login" variant="outline" className="!border-white !text-white hover:!bg-white hover:!text-[var(--text-dark)]">Sign in</Button>
-          </div>
+    <section className="mk-closing" aria-labelledby="closing-title">
+      <div className="mk-wrap mk-closing__row">
+        <h2 id="closing-title" className="mk-h2">
+          Your customers are already on WhatsApp.
+        </h2>
+        <div className="mk-closing__actions">
+          <Link href="/register" className="btn-primary mk-btn-lg">
+            Start your 7-day free trial
+          </Link>
+          <Link href="/login" className="mk-textlink">
+            Sign in
+          </Link>
         </div>
       </div>
     </section>
