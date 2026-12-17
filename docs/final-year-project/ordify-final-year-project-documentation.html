@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ordify — Final Year Project Documentation</title>
+<!-- Static per-weight Comfortaa files: Chrome's PDF export drops the weight
+     of variable fonts, so bold headings would print at the default weight. -->
+<link href="https://cdn.jsdelivr.net/npm/@fontsource/comfortaa@5.2.8/400.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/@fontsource/comfortaa@5.2.8/700.css" rel="stylesheet">
+<style>
+  :root {
+    --blue: #183f96;
+    --ink: #111;
+    --muted: #666;
+    --rule: #9a9a9a;
+  }
+
+  @page {
+    size: A4;
+    margin: 20mm 19mm 22mm;
+    @bottom-center {
+      content: "Ordify — Final Year Project Documentation";
+      font-family: "Comfortaa", sans-serif;
+      font-size: 7.5pt;
+      color: #777;
+    }
+    @bottom-right {
+      content: counter(page);
+      font-family: "Comfortaa", sans-serif;
+      font-size: 7.5pt;
+      color: #777;
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    font-family: "Comfortaa", sans-serif;
+    font-size: 9.6pt;
+    line-height: 1.55;
+    color: var(--ink);
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  p { margin: 0 0 0.55em; text-align: left; }
+
+  h1, h2 { color: var(--blue); font-weight: 700; }
+
+  h2 {
+    font-size: 15.5pt;
+    line-height: 1.25;
+    margin: 1.05em 0 0.4em;
+    break-after: avoid;
+  }
+
+  h2 + p, h2 + table, h2 + ul { break-before: avoid; }
+
+  .page-break { break-before: page; }
+
+  /* An appendix heading and its table stay on one page. */
+  .keep { break-inside: avoid; }
+
+  /* Cover */
+  .cover {
+    height: 250mm;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding-top: 32mm;
+  }
+  .cover h1 {
+    font-size: 30pt;
+    letter-spacing: 0.02em;
+    margin: 0 0 10px;
+  }
+  .cover .subtitle {
+    font-size: 12.5pt;
+    font-weight: 700;
+    max-width: 150mm;
+    margin: 0 0 20mm;
+    text-align: center;
+  }
+  .cover .kind {
+    font-size: 12.5pt;
+    font-weight: 700;
+    margin: 0 0 10mm;
+  }
+  .cover .who p {
+    font-size: 12pt;
+    font-weight: 700;
+    margin: 0 0 4px;
+    text-align: center;
+  }
+  .cover .date {
+    font-size: 12pt;
+    font-weight: 700;
+    margin-top: 11mm;
+  }
+
+  /* Placeholder the student still has to fill in. */
+  .todo {
+    background: #fff2a8;
+    padding: 0 4px;
+    border-radius: 3px;
+  }
+
+  /* Tables, as in the sample: blue header row, thin grey rules. */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0.4em 0 0.9em;
+    font-size: 8.6pt;
+  }
+  th, td {
+    border: 1px solid var(--rule);
+    padding: 5px 8px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th {
+    background: var(--blue);
+    color: #fff;
+    font-weight: 700;
+  }
+  tr { break-inside: avoid; }
+  table.control td:first-child,
+  table.control th:first-child { width: 30%; }
+  table.layout td:first-child,
+  table.layout th:first-child { width: 42%; }
+
+  a { color: var(--blue); text-decoration: none; }
+
+  code {
+    font-family: Consolas, "Cascadia Mono", monospace;
+    font-size: 0.92em;
+  }
+
+  ul.refs {
+    list-style: none;
+    padding: 0;
+    margin: 0.2em 0 0.8em;
+  }
+  ul.refs li {
+    margin: 0 0 0.45em;
+    padding-left: 0.9em;
+    text-indent: -0.9em;
+  }
+  ul.refs li::before { content: "• "; }
+</style>
+</head>
+<body>
+
+<!-- ─── Cover ─────────────────────────────────────────────────────────────── -->
+<section class="cover">
+  <h1>ORDIFY</h1>
+  <p class="subtitle">AI-Powered WhatsApp Commerce, Bookings and Payments Platform</p>
+  <p class="kind">FINAL YEAR PROJECT DOCUMENTATION</p>
+  <div class="who">
+    <p>Student: Sulayman Colley</p>
+    <p>Matriculation Number: 22316045</p>
+    <p>Supervisor: Mr Abdourahman Baldeh</p>
+    <p>Department of Computer Science</p>
+    <p>School of ITC, University of The Gambia</p>
+  </div>
+  <p class="date">December 2026</p>
+</section>
+
+<!-- ─── Document control ──────────────────────────────────────────────────── -->
+<section class="page-break">
+  <h2 style="margin-top:0">Document Control</h2>
+  <table class="control">
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Document title</td><td>Ordify: Final Year Project Documentation</td></tr>
+    <tr><td>Version</td><td>1.0</td></tr>
+    <tr><td>Date</td><td>16 December 2026</td></tr>
+    <tr><td>Prepared for</td><td>Project supervisor / examination team</td></tr>
+    <tr><td>Prepared by</td><td>Sulayman Colley</td></tr>
+    <tr><td>Related documents</td><td>Final Year Project Proposal v1.0; Product Requirements Document v1.0 (<code>docs/prd.md</code>)</td></tr>
+    <tr><td>Live web application</td><td><a href="https://web-gamma-nine-bzkkt7qhre.vercel.app">https://web-gamma-nine-bzkkt7qhre.vercel.app</a></td></tr>
+    <tr><td>Live API</td><td><a href="https://ordify.onrender.com/v1/health">https://ordify.onrender.com/v1</a> (health check: <code>/v1/health</code>)</td></tr>
+    <tr><td>Source code</td><td><a href="https://github.com/colleysulayman914-sketch/ordify">https://github.com/colleysulayman914-sketch/ordify</a></td></tr>
+  </table>
+  <p style="font-size:8.4pt;color:var(--muted)">The API runs on a hosting plan that sleeps when idle. If the first request is slow, wait up to a minute for it to wake.</p>
+</section>
+
+<!-- ─── Body ──────────────────────────────────────────────────────────────── -->
+<section class="page-break">
+  <h2 style="margin-top:0">1. Executive Summary</h2>
+  <p>Ordify is a conversational commerce platform for small and medium businesses that already sell over WhatsApp. An AI assistant answers customer chats, searches the shop's catalogue, bargains within limits the owner sets, builds a cart, creates orders, books appointments for service businesses and sends a mobile-money payment link. A NestJS backend validates every action the assistant proposes before any data changes, so the AI never has direct write access to business data. Owners run the shop from a Next.js web dashboard: products, stock, services, bookings, the customer inbox, the WhatsApp connection and their Ordify subscription.</p>
+
+  <h2>2. Project Background and Problem Statement</h2>
+  <p>Many Gambian shops take orders through WhatsApp by hand. Staff confirm availability, quote and haggle over prices, add up totals, chase payment screenshots, update stock in a notebook and arrange delivery, one chat at a time. This leads to lost orders, inaccurate stock, payments that cannot be verified, double bookings and a workload that grows with every new customer. A customer message such as "I have paid" is not proof of payment, and a stock count kept by hand cannot stay correct when two customers buy the last item at once.</p>
+
+  <h2>3. Objectives and Scope</h2>
+  <p>The objectives are to let customers discover, bargain, order, book and pay entirely inside WhatsApp; to keep inventory and payments consistent under retries and concurrent orders; to verify payments only through signed provider webhooks; to keep a human in the loop through hand-off to staff; to give owners a single dashboard; and to fund the platform through a monthly business subscription. Voice ordering, multiple payment providers, automated driver dispatch, route optimisation, demand forecasting, loyalty programmes and a multi-vendor marketplace are outside the scope of the project.</p>
+
+  <h2>4. System Overview</h2>
+  <p>Ordify is a pnpm monorepo with two applications. The API (<code>apps/api</code>) uses NestJS 11 and TypeScript, Prisma 7 with PostgreSQL, Redis with BullMQ for background jobs, and the Anthropic Claude API for the assistant behind a provider-agnostic interface. The web application (<code>apps/web</code>) uses Next.js 15 and React 19 for the public site, authentication, the business dashboard and the public payment page. External services are the WhatsApp Business Platform (Cloud API) for messaging and Modem Pay for mobile-money payments. Docker Compose provides PostgreSQL and Redis for local development.</p>
+
+  <h2>5. WhatsApp and the AI Assistant</h2>
+  <p>Meta delivers customer messages to <code>POST /v1/whatsapp/webhook</code>. Each request's <code>X-Hub-Signature-256</code> header is checked as an HMAC-SHA256 of the raw body using a timing-safe comparison before anything is stored. Text, location and interactive messages create or update the customer, conversation and message records, and the reply is produced on a BullMQ queue so the webhook answers Meta quickly. A shop connects its own phone number from the dashboard: Ordify adds the number to its WhatsApp Business Account, Meta sends a code by SMS or voice call, the owner enters it, and the number is registered.</p>
+  <p>The orchestrator gives the language model a system prompt built for that shop and a fixed set of 18 tools (Appendix B). The model can only call these tools; each call is executed by a backend service that checks business ownership, active status, stock, quantities and current prices. The number of tool rounds per reply is capped. When a customer asks for a person, or staff take over a chat, the conversation is marked <code>HANDED_OFF</code> and the assistant stays silent until staff hand it back. A mock provider answers by keyword so that local development and automated tests need no API key.</p>
+
+  <h2>6. Catalogue, Inventory, Cart and Orders</h2>
+  <p>Owners manage categories and products with prices, SKUs, images, stock and low-stock thresholds. Each product's inventory holds available, reserved and sold quantities, and every change writes an inventory transaction (<code>ADJUSTMENT</code>, <code>RESERVE</code>, <code>RELEASE</code> or <code>SALE</code>). Checkout verifies stock and atomically moves it from available to reserved. A verified payment moves it from reserved to sold in the same database transaction that marks the order paid; a failed or expired payment releases it. Orders follow the lifecycle <code>PENDING → AWAITING_PAYMENT → PAID → CONFIRMED → … → COMPLETED</code>, with cancelled, refunded, disputed and failed states. All money is stored as whole bututs.</p>
+
+  <h2>7. Price Bargaining</h2>
+  <p>Bargaining is common in Gambian shops, so a product may have a first price and a private last price. The rules are pure functions in the backend, not instructions to the model: the price comes down from the first price to the last price in three steps, each step rounded up to whole dalasis, and an agreed price is honoured for 24 hours. The assistant only relays the customer's offer and the backend's answer, so it can never sell below the last price and never learns or reveals it.</p>
+
+  <h2>8. Bookings and Home Visits</h2>
+  <p>Service businesses such as barbers, salons and tailors define services with prices and durations, weekly opening hours and how many customers they can serve at once. The assistant lists services, checks free times and books, lists or cancels appointments. Slots start on a fixed grid in Gambia time (Africa/Banjul), and a slot that is full cannot be booked, so a chair is never double-booked. Shops can also offer home visits with their own fee for each area; customers can send a WhatsApp location pin or a maps link, which is stored for the shop, and travel time is counted in the booking.</p>
+
+  <h2>9. Payments and Platform Subscription</h2>
+  <p>Checkout creates one pending payment per order and sends the customer a link to an Ordify payment page, where they choose a mobile-money network and enter their number. The charge is sent to Modem Pay once; a charge-attempt state (<code>IDLE</code>, <code>SUBMITTING</code>, <code>UNKNOWN</code>, <code>CHARGED</code>) prevents a second charge while one is in flight or its result is unknown. An order is marked paid only by a Modem Pay <code>charge.succeeded</code> webhook whose <code>x-modem-signature</code> HMAC-SHA512 is valid and whose amount and currency match. Unpaid sessions expire after a configurable window (30 minutes by default) and release reserved stock. Businesses get a 7-day Starter trial and then need a Business subscription (D999 per month, with an annual option) to use commerce features; a guard blocks those features without an active subscription, and subscription payments use the same verified webhook.</p>
+
+  <h2>10. Data Design</h2>
+  <p>PostgreSQL is the source of truth, accessed through Prisma with 16 versioned migrations. The schema has 21 models covering accounts and memberships (<code>User</code>, <code>Business</code>, <code>BusinessMember</code>), the catalogue and stock (<code>Category</code>, <code>Product</code>, <code>Inventory</code>, <code>InventoryTransaction</code>, <code>PriceNegotiation</code>), conversations (<code>Customer</code>, <code>Conversation</code>, <code>Message</code>), commerce (<code>Cart</code>, <code>CartItem</code>, <code>Order</code>, <code>OrderItem</code>, <code>Payment</code>), billing (<code>BusinessSubscription</code>, <code>SubscriptionPayment</code>) and bookings (<code>Service</code>, <code>OpeningHours</code>, <code>Booking</code>). Products, categories, carts, orders, payments, conversations, services and bookings each carry their business ID, and queries are scoped by it. Redis holds background jobs, not business data.</p>
+
+  <h2>11. Security and Authorization</h2>
+  <p>Passwords are hashed with bcrypt. Users authenticate with signed JWT access tokens, with a separate secret and lifetime for refresh tokens. Platform roles are <code>USER</code> and <code>SUPER_ADMIN</code>; business roles are <code>OWNER</code>, <code>STAFF</code> and <code>DRIVER</code>, enforced by a roles guard on each endpoint. The API sets security headers with Helmet, allows only configured CORS origins, validates and whitelists every request body, and rate-limits requests. Both webhooks verify signatures over the raw body. Provider keys stay on the server and are never sent to the browser, and CI scans the repository for committed secrets with Gitleaks.</p>
+
+  <h2>12. User Interfaces and Workflows</h2>
+  <p>Customers use WhatsApp only and pay on the public page <code>/pay/[paymentId]</code>. Business users use the web application: a public landing page, registration and sign-in, a list of their businesses, and for each business an overview, an inbox where staff can reply, take over and hand back chats, products, categories, inventory, services, bookings, the WhatsApp connection, a shop profile and the subscription page. The inbox respects WhatsApp's rule that free-form replies are only allowed within 24 hours of the customer's last message.</p>
+
+  <h2>13. Deployment and Infrastructure</h2>
+  <p>The API runs as a Docker service on Render, defined in <code>render.yaml</code>, with PostgreSQL on Neon (a pooled connection for the app and a direct connection for migrations) and Redis on Render Key Value. The web application is deployed on Vercel at https://web-gamma-nine-bzkkt7qhre.vercel.app, and the API is served at https://ordify.onrender.com/v1, where Meta and Modem Pay deliver their webhooks to <code>/v1/whatsapp/webhook</code> and <code>/v1/payments/modem/webhook</code>. Render's lower plans put idle services to sleep, so the API pings its own public URL on a timer to stay awake. Error reporting through Sentry is optional. GitHub Actions checks formatting, linting (oxlint), types and builds, applies migrations to a fresh database, seeds it, runs unit, smoke and end-to-end tests, and scans for secrets on every push.</p>
+
+  <h2>14. Testing and Verification Evidence</h2>
+  <p>On 16 December 2026 the API unit test run passed 170 tests in 31 suites. Eight end-to-end suites run in CI against real PostgreSQL and Redis: application health, bookings and inbox, payments, price bargaining, a full-stack smoke test, subscriptions, WhatsApp onboarding and the WhatsApp webhook. The web application passes type checking and linting. These tests use a mock AI provider and mock WhatsApp and Modem Pay credentials, so they prove the backend rules and failure handling, not live Meta, Modem Pay or language-model behaviour.</p>
+
+  <h2>15. Results and Current Status</h2>
+  <p>The WhatsApp webhook and conversation handling, the AI assistant and its tools, catalogue, inventory reservation, cart and checkout, bargaining, bookings with home visits, Modem Pay payments, the subscription paywall, the staff inbox and the business dashboard are implemented and verified by automated tests. The API and dashboard are deployed. Connecting a live WhatsApp number is waiting on Meta's account checks, and live Modem Pay payments and a full live demonstration from a real customer phone remain outstanding.</p>
+
+  <h2>16. Limitations and Future Work</h2>
+  <p>Delivery management from the proposal is not yet built: the <code>DRIVER</code> role exists, but there are no delivery records, driver interface, GPS updates or customer delivery confirmation, and the assistant's delivery-status and order-cancellation tools reply that the feature is not available yet. The dashboard has no orders page or sales analytics, there is no audit-log table, and the separate platform-admin application is planned. The assistant has not been evaluated against the proposal's targets for intent and entity accuracy. Future work covers these items, live provider acceptance, concurrency and load testing, and support for Gambian languages.</p>
+
+  <h2>17. Conclusion</h2>
+  <p>Ordify shows that a language model can run a shop's WhatsApp conversations safely when it is limited to validated tools: it talks to customers, while the backend alone changes stock, prices, orders, bookings and payments. The strongest evidence is the backend's rules and failure handling: reserved stock, signed webhooks, single charges, private last prices and slots that cannot be double-booked. Results from the live WhatsApp and payment providers must remain clearly separated from these local and CI results until the live acceptance runs are complete.</p>
+
+  <h2>18. References and Repository Evidence</h2>
+  <ul class="refs">
+    <li>Repository README: <code>README.md</code></li>
+    <li>Product Requirements Document: <code>docs/prd.md</code></li>
+    <li>Deployment guide (Render and Neon): <code>docs/deploy-render-neon.md</code></li>
+    <li>Project presentation: <code>docs/ordify-presentation.html</code></li>
+    <li>Database schema: <code>apps/api/prisma/schema.prisma</code></li>
+    <li>AI tools and orchestrator: <code>apps/api/src/modules/ai/</code></li>
+    <li>Bargaining rules: <code>apps/api/src/modules/products/price-negotiation.ts</code></li>
+    <li>Booking rules: <code>apps/api/src/modules/bookings/booking-slots.ts</code></li>
+    <li>End-to-end tests: <code>apps/api/test/</code></li>
+    <li>CI workflow: <code>.github/workflows/</code></li>
+    <li>Ordify source: https://github.com/colleysulayman914-sketch/ordify</li>
+    <li>Live web application: https://web-gamma-nine-bzkkt7qhre.vercel.app</li>
+    <li>Live API: https://ordify.onrender.com/v1 (health check: https://ordify.onrender.com/v1/health)</li>
+  </ul>
+
+  <div class="keep">
+  <h2>Appendix A — Repository Layout</h2>
+  <table class="layout">
+    <tr><th>Path</th><th>Purpose</th></tr>
+    <tr><td><code>apps/api/src/modules/whatsapp</code></td><td>Webhook, signature check, sending, reply queue</td></tr>
+    <tr><td><code>apps/api/src/modules/ai</code></td><td>Orchestrator, tools, Anthropic and mock providers</td></tr>
+    <tr><td><code>apps/api/src/modules/products</code>, <code>catalog</code></td><td>Products, categories and bargaining</td></tr>
+    <tr><td><code>apps/api/src/modules/inventory</code></td><td>Available, reserved and sold stock</td></tr>
+    <tr><td><code>apps/api/src/modules/cart</code>, <code>orders</code></td><td>Cart, checkout and orders</td></tr>
+    <tr><td><code>apps/api/src/modules/payments</code></td><td>Modem Pay charges, webhook and expiry</td></tr>
+    <tr><td><code>apps/api/src/modules/subscriptions</code></td><td>Trial, Business plan and paywall guard</td></tr>
+    <tr><td><code>apps/api/src/modules/bookings</code></td><td>Services, opening hours, slots and home visits</td></tr>
+    <tr><td><code>apps/api/src/modules/conversations</code></td><td>Staff inbox, take-over and hand-back</td></tr>
+    <tr><td><code>apps/api/src/modules/businesses</code></td><td>Businesses, members and WhatsApp number connection</td></tr>
+    <tr><td><code>apps/api/src/modules/auth</code>, <code>admin</code></td><td>Sign-in, tokens, roles and platform admin</td></tr>
+    <tr><td><code>apps/api/prisma</code></td><td>Schema, migrations and seed data</td></tr>
+    <tr><td><code>apps/web/app</code></td><td>Next.js site, dashboard and payment page</td></tr>
+    <tr><td><code>render.yaml</code>, <code>docker-compose.yml</code></td><td>Production and local infrastructure</td></tr>
+  </table>
+  </div>
+
+  <div class="keep">
+  <h2>Appendix B — AI Assistant Tools</h2>
+  <table class="layout">
+    <tr><th>Area</th><th>Tools</th></tr>
+    <tr><td>Catalogue</td><td><code>searchProducts</code>, <code>getProductDetails</code>, <code>checkInventory</code>, <code>negotiatePrice</code></td></tr>
+    <tr><td>Cart and orders</td><td><code>getCart</code>, <code>addToCart</code>, <code>removeFromCart</code>, <code>updateCartQuantity</code>, <code>createOrder</code>, <code>getOrderStatus</code>, <code>cancelOrder</code>*, <code>getDeliveryStatus</code>*</td></tr>
+    <tr><td>Bookings</td><td><code>listServices</code>, <code>checkAvailability</code>, <code>bookAppointment</code>, <code>getMyBookings</code>, <code>cancelBooking</code></td></tr>
+    <tr><td>Hand-off</td><td><code>requestHumanSupport</code></td></tr>
+  </table>
+  <p style="font-size:8.4pt;color:var(--muted)">* Defined so the assistant can answer the question, but replies that the feature is not available yet.</p>
+  </div>
+</section>
+
+</body>
+</html>
