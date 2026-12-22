@@ -1,3 +1,5 @@
+import { Scribble } from '@/components/marketing/Scribble';
+
 /** Setup is a real sequence, so these steps are numbered. */
 const steps = [
   {
@@ -20,22 +22,29 @@ const steps = [
 
 export function ProcessSection() {
   return (
-    <section id="setup" className="mk-section mk-section--ink" aria-labelledby="setup-title">
+    <section id="setup" className="mk-section" aria-labelledby="setup-title">
       <div className="mk-wrap">
-        <h2 id="setup-title" className="mk-h2 mk-section__title">
-          Open for business in an afternoon.
-        </h2>
-        <ol className="mk-steps">
-          {steps.map((step, i) => (
-            <li key={step.title} className="mk-step">
-              <span className="mk-step__n" aria-hidden="true">
-                {i + 1}
-              </span>
-              <h3 className="mk-step__title">{step.title}</h3>
-              <p className="mk-step__text">{step.text}</p>
-            </li>
-          ))}
-        </ol>
+        <div className="mk-setup mk-tint--chat">
+          <h2 id="setup-title" className="mk-h2 mk-h2--center" data-reveal>
+            Open for business <Scribble>in an afternoon</Scribble>.
+          </h2>
+          <ol className="mk-steps">
+            {steps.map((step, i) => (
+              <li
+                key={step.title}
+                className="mk-step"
+                data-reveal
+                style={{ transitionDelay: `${i * 90}ms` }}
+              >
+                <span className="mk-step__n" aria-hidden="true">
+                  {String(i + 1).padStart(2, '0')}
+                </span>
+                <h3 className="mk-step__title">{step.title}</h3>
+                <p className="mk-step__text">{step.text}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
       </div>
     </section>
   );

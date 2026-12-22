@@ -1,18 +1,20 @@
 import type { Metadata } from 'next';
-// One family for the whole product: clear figures for dalasi prices, and
-// enough weight range for big headlines and dense dashboard tables. Bundled
-// from @fontsource rather than next/font/google, whose build-time download
-// from Google failed on Vercel's build servers.
-import '@fontsource/onest/latin-400.css';
-import '@fontsource/onest/latin-500.css';
-import '@fontsource/onest/latin-600.css';
-import '@fontsource/onest/latin-700.css';
-import '@fontsource/onest/latin-800.css';
+// Plus Jakarta Sans for the whole product: a friendly geometric sans with
+// regular-weight headlines and clear figures for dalasi prices. Bundled from
+// @fontsource rather than next/font/google, whose build-time download from
+// Google failed on Vercel's build servers.
+import '@fontsource/plus-jakarta-sans/latin-400.css';
+import '@fontsource/plus-jakarta-sans/latin-500.css';
+import '@fontsource/plus-jakarta-sans/latin-600.css';
+import '@fontsource/plus-jakarta-sans/latin-700.css';
+import '@fontsource/plus-jakarta-sans/latin-800.css';
 import { Providers } from '@/components/Providers';
 import './globals.css';
 import './marketing.css';
 import './admin.css';
 import './admin-theme.css';
+// Last: the shared look (pill buttons, soft panels, motion) over the above.
+import './theme.css';
 
 export const metadata: Metadata = {
   title: 'Ordify: sell and take bookings on WhatsApp',

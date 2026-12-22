@@ -48,7 +48,7 @@
 
 /* Set here now that the font is bundled (@fontsource) instead of next/font. */
 :root {
-  --font-onest: 'Onest';
+  --font-onest: 'Plus Jakarta Sans';
 }
 
 body {

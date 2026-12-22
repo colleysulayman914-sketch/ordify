@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { ArrowIcon } from '@/components/marketing/ArrowIcon';
 import { Logo } from '@/components/marketing/Logo';
 
 const navLinks = [
@@ -12,6 +13,15 @@ const navLinks = [
 
 export function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
+  // Turns solid with a soft shadow once the page scrolls under it.
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   useEffect(() => {
     document.body.style.overflow = menuOpen ? 'hidden' : '';
@@ -23,7 +33,7 @@ export function Navbar() {
   const close = () => setMenuOpen(false);
 
   return (
-    <header className="mk-nav">
+    <header className="mk-nav" data-scrolled={scrolled || menuOpen ? 'true' : 'false'}>
       <div className="mk-wrap mk-nav__row">
         <Logo />
         <nav className="mk-nav__links" aria-label="Main">
@@ -34,11 +44,12 @@ export function Navbar() {
           ))}
         </nav>
         <div className="mk-nav__actions">
-          <Link href="/login" className="mk-nav__link">
+          <Link href="/login" className="btn-outline btn-pill">
             Sign in
           </Link>
-          <Link href="/register" className="btn-primary">
+          <Link href="/register" className="btn-ink btn-pill">
             Start free trial
+            <ArrowIcon />
           </Link>
         </div>
         <button
@@ -68,10 +79,15 @@ export function Navbar() {
           ))}
         </nav>
         <div className="mk-menu__actions">
-          <Link href="/register" className="btn-primary btn-block" onClick={close}>
+          <Link
+            href="/register"
+            className="btn-primary btn-pill btn-block"
+            onClick={close}
+          >
             Start free trial
+            <ArrowIcon />
           </Link>
-          <Link href="/login" className="btn-outline btn-block" onClick={close}>
+          <Link href="/login" className="btn-outline btn-pill btn-block" onClick={close}>
             Sign in
           </Link>
         </div>
