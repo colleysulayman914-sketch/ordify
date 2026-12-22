@@ -41,7 +41,11 @@ describe('PaymentsService · booking payments', () => {
     startsAt: new Date('2026-12-24T10:00:00Z'),
     service: { name: 'Box braids' },
     customer: { phone: '2207654321' },
-    business: { name: "Awa's Salon", whatsappPhoneNumberId: 'vonage:+1' },
+    business: {
+      id: 'b1',
+      name: "Awa's Salon",
+      whatsappPhoneNumberId: 'vonage:+1',
+    },
   };
 
   let service: PaymentsService;
@@ -131,7 +135,7 @@ describe('PaymentsService · booking payments', () => {
       data: { status: BookingStatus.CONFIRMED, paidAt: expect.any(Date) },
     });
     expect(whatsapp.sendText.mock.calls[0][0].body).toBe(
-      'Payment received. Your Box braids booking on 2026-12-24 at 10:00 is confirmed. Thank you.',
+      'Thank you, we have received your payment of D1650. Your Box braids on Thu 24 Dec, 10:00 is confirmed. See you then.',
     );
   });
 

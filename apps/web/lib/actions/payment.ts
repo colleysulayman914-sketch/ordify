@@ -20,9 +20,13 @@ export type ChargeResult =
   | { ok: true; checkout: PublicCheckout }
   | { ok: false; message: string };
 
-async function readCheckout(paymentId: string, init?: RequestInit): Promise<ChargeResult> {
+async function readCheckout(
+  paymentId: string,
+  action: 'checkout' | 'charge' | 'restart',
+  init?: RequestInit,
+): Promise<ChargeResult> {
   const response = await fetch(
-    `${getApiBase()}/payments/${paymentId}${init?.method === 'POST' ? '/charge' : '/checkout'}`,
+    `${getApiBase()}/payments/${encodeURIComponent(paymentId)}/${action}`,
     {
       ...init,
       cache: 'no-store',
@@ -43,14 +47,19 @@ async function readCheckout(paymentId: string, init?: RequestInit): Promise<Char
 }
 
 export async function loadPublicCheckout(paymentId: string): Promise<ChargeResult> {
-  return readCheckout(paymentId);
+  return readCheckout(paymentId, 'checkout');
+}
+
+/** Pay another way: cancels the open attempt so a new one can start. */
+export async function restartPublicCharge(paymentId: string): Promise<ChargeResult> {
+  return readCheckout(paymentId, 'restart', { method: 'POST' });
 }
 
 export async function submitPublicCharge(
   paymentId: string,
   input: { network: string; accountNumber: string },
 ): Promise<ChargeResult> {
-  return readCheckout(paymentId, {
+  return readCheckout(paymentId, 'charge', {
     method: 'POST',
     body: JSON.stringify(input),
   });

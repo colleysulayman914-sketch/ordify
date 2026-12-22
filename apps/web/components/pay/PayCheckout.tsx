@@ -11,6 +11,7 @@ import {
 import { BRAND_NAME, LOGO_SRC } from '@/lib/constants';
 import {
   loadPublicCheckout,
+  restartPublicCharge,
   submitPublicCharge,
   type PublicCheckout,
 } from '@/lib/actions/payment';
@@ -73,6 +74,20 @@ export function PayCheckout({ paymentId }: { paymentId: string }) {
     };
   }, [paymentId]);
 
+  async function onRestart() {
+    if (submitting) return;
+    setSubmitting(true);
+    setError(null);
+    const result = await restartPublicCharge(paymentId);
+    setSubmitting(false);
+    setRedirecting(false);
+    if (!result.ok) {
+      setError(result.message);
+      return;
+    }
+    keep(result.checkout);
+  }
+
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     if (!isMobileMoneyNumber(accountNumber) || submitting) return;
@@ -107,6 +122,7 @@ export function PayCheckout({ paymentId }: { paymentId: string }) {
       checkout.chargeState === 'SUBMITTING' ||
       checkout.chargeState === 'UNKNOWN');
   const showForm = checkout !== null && !paid && !expired && !waiting;
+  const lastFailed = checkout?.status === 'FAILED';
   const wallet = networkLabel(sentWith);
 
   return (
@@ -209,11 +225,35 @@ export function PayCheckout({ paymentId }: { paymentId: string }) {
                       <ArrowIcon />
                     </a>
                   ) : null}
+                  {checkout.chargeState === 'CHARGED' ? (
+                    <>
+                      <button
+                        type="button"
+                        className="pay-card__link"
+                        disabled={submitting}
+                        onClick={() => void onRestart()}
+                      >
+                        {submitting
+                          ? 'One moment…'
+                          : 'Not enough balance? Pay another way'}
+                      </button>
+                      {error !== null ? <p className="pay-form__error">{error}</p> : null}
+                    </>
+                  ) : null}
                 </div>
               ) : null}
 
               {showForm ? (
                 <form className="pay-form" onSubmit={onSubmit}>
+                  {lastFailed ? (
+                    <div className="pay-failed" role="alert">
+                      <strong>Your last payment did not go through.</strong>
+                      <span>
+                        Check that your wallet has enough balance, or choose another
+                        wallet or number, then try again.
+                      </span>
+                    </div>
+                  ) : null}
                   <fieldset className="pay-form__networks">
                     <legend className="pay-form__label">Pay with</legend>
                     {MOBILE_MONEY_NETWORKS.map((item) => (

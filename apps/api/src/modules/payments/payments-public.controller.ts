@@ -19,6 +19,13 @@ export class PaymentsPublicController {
     return this.payments.getPublicCheckout(paymentId);
   }
 
+  /** Pay another way: cancels the open attempt so a new one can start. */
+  @Post(':paymentId/restart')
+  @HttpCode(200)
+  restart(@Param('paymentId', ParseUUIDPipe) paymentId: string) {
+    return this.payments.restartCharge(paymentId);
+  }
+
   @Post(':paymentId/charge')
   @HttpCode(200)
   charge(
