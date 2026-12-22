@@ -638,7 +638,28 @@ describe('Bookings and staff inbox (e2e)', () => {
       for (let i = 1; i <= 12; i += 1) {
         expect(await send(musa, `hi ${i}`)).not.toBeNull();
       }
-      expect(await send(musa, 'hi 13')).toContain('faster than we can reply');
+      const notice = await send(musa, 'hi 13');
+      if (notice === null) {
+        // Say what the database holds, to make a failure here easy to read.
+        const customer = await prisma.customer.findFirstOrThrow({
+          where: { phone: musa },
+        });
+        const messages = await prisma.message.findMany({
+          where: { conversation: { businessId, customerId: customer.id } },
+          orderBy: { createdAt: 'asc' },
+          select: { direction: true, body: true, createdAt: true },
+        });
+        throw new Error(
+          `No notice. Messages: ${JSON.stringify(
+            messages.map((m) => [
+              m.direction,
+              m.body?.slice(0, 30),
+              m.createdAt,
+            ]),
+          )}`,
+        );
+      }
+      expect(notice).toContain('faster than we can reply');
       // Told once; after that the shop stays quiet until the window passes.
       expect(await send(musa, 'hi 14')).toBeNull();
     });
