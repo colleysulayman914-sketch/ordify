@@ -64,7 +64,7 @@ export class ConversationsService {
         return {
           id: c.id,
           status: c.status,
-          customer: c.customer,
+          customer: withPreferredName(c.customer, c.customerPreferredName),
           lastMessage:
             last === undefined
               ? null
@@ -101,7 +101,10 @@ export class ConversationsService {
     return {
       id: conversation.id,
       status: conversation.status,
-      customer: conversation.customer,
+      customer: withPreferredName(
+        conversation.customer,
+        conversation.customerPreferredName,
+      ),
       canReply: withinServiceWindow(lastInbound?.createdAt ?? null),
       messages: messages.map((m): ThreadMessage => ({
         id: m.id,
@@ -246,4 +249,14 @@ export function withinServiceWindow(
     lastInboundAt !== null &&
     now.getTime() - lastInboundAt.getTime() <= CUSTOMER_SERVICE_WINDOW_MS
   );
+}
+
+/** Staff see the name the customer asked to be called, if they gave one. */
+function withPreferredName<T extends { name: string | null }>(
+  customer: T,
+  preferredName: string | null,
+): T {
+  return preferredName !== null
+    ? { ...customer, name: preferredName }
+    : customer;
 }

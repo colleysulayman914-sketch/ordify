@@ -97,6 +97,44 @@ describe('AiOrchestrator', () => {
     expect(provider.runTurn).toHaveBeenCalled();
   });
 
+  it("gives the AI the shop's profile and how to address the customer", async () => {
+    prisma.conversation.findUnique.mockResolvedValue({
+      id: 'conv-1',
+      businessId: 'b1',
+      customerId: 'c1',
+      status: ConversationStatus.ACTIVE,
+      customerPreferredName: 'Fatou',
+      customer: { name: 'Fatou Jallow' },
+      business: {
+        name: "Awa's Salon & Beauty",
+        category: 'BARBER_SALON',
+        homeServiceEnabled: true,
+        address: 'Kololi',
+      },
+    });
+    prisma.message.findMany.mockResolvedValue([
+      { direction: 'INBOUND', body: 'Hi' },
+    ]);
+
+    await orchestrator.handleInbound({
+      businessId: 'b1',
+      customerId: 'c1',
+      conversationId: 'conv-1',
+      inboundMessageId: 'm1',
+    });
+
+    // The whole business is loaded, not just name and category.
+    expect(prisma.conversation.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: { business: true, customer: { select: { name: true } } },
+      }),
+    );
+    const { systemPrompt } = (provider.runTurn as jest.Mock).mock.calls[0][0];
+    expect(systemPrompt).toContain('Location: Kololi');
+    expect(systemPrompt).toContain('visits customers at home');
+    expect(systemPrompt).toContain('The customer asked to be called Fatou.');
+  });
+
   it('releaseConversation sets ACTIVE', async () => {
     prisma.conversation.update.mockResolvedValue({});
     await orchestrator.releaseConversation('conv-1');

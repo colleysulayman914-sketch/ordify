@@ -111,7 +111,7 @@ export function businessPromptContext(
     );
     if (business.homeServiceEnabled === true) {
       lines.push(
-        'This business also visits customers at home for services marked availableAtHome. For a home visit: ask which area they are in and match it to homeService.areas from listServices; tell them the home visit fee for that area on top of the service price (both from the tools, never invented); ask for their address or a landmark, or to share their location on WhatsApp (the attach button, then Location). A shared location appears as "📍 Shared location" and is attached to the booking automatically. Check times with atHome true, then book with atHome, area and address, and confirm the total. If their area is not listed, say so and call requestHumanSupport.',
+        'This business also visits customers at home for services marked availableAtHome. You do not know where the customer is until they tell you, so do not list the home-visit areas or fees unprompted: at most say in one short line that home visits are available. Only when the customer wants a home visit, first ask which area they are in; then match it to homeService.areas from listServices and tell them the fee for that one area on top of the service price (both from the tools, never invented). Then ask for their address or a landmark, or to share their location on WhatsApp (the attach button, then Location). A shared location appears as "📍 Shared location" and is attached to the booking automatically. Check times with atHome true, then book with atHome, area and address, and confirm the total. If their area is not listed, say so and call requestHumanSupport.',
       );
     }
   }

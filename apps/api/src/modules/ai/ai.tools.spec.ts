@@ -297,6 +297,23 @@ describe('CommerceToolsService', () => {
     });
   });
 
+  it("remembers the name the customer asked to be called, for this shop's chat", async () => {
+    prisma.conversation.update.mockResolvedValue({});
+    await expect(
+      service.execute('rememberCustomerName', { name: ' Mama Fatou ' }, ctx),
+    ).resolves.toEqual({ saved: true, name: 'Mama Fatou' });
+    expect(prisma.conversation.update).toHaveBeenCalledWith({
+      where: { id: 'conv-1' },
+      data: { customerPreferredName: 'Mama Fatou' },
+    });
+
+    prisma.conversation.update.mockClear();
+    await expect(
+      service.execute('rememberCustomerName', { name: '1234' }, ctx),
+    ).resolves.toMatchObject({ saved: false });
+    expect(prisma.conversation.update).not.toHaveBeenCalled();
+  });
+
   it("only cancels the customer's own bookings", async () => {
     bookings.cancel.mockResolvedValue({
       id: 'bk1',
