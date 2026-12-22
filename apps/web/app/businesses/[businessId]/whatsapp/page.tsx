@@ -1,10 +1,7 @@
 import { PageHeader } from '@/components/dashboard/PageHeader';
 import { WhatsAppConnectForms } from '@/components/whatsapp/WhatsAppConnectForms';
-import {
-  SandboxButton,
-  formatSandboxNumber,
-  sandboxProviderName,
-} from '@/components/whatsapp/SandboxPanel';
+import { SandboxButton } from '@/components/whatsapp/SandboxPanel';
+import { formatSandboxNumber, sandboxProviderName } from '@/lib/sandbox';
 import { apiFetch } from '@/lib/api';
 import type { WhatsAppConnection } from '@/lib/types';
 
