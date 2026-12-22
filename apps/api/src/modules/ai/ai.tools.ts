@@ -181,7 +181,7 @@ export class CommerceToolsService {
       {
         name: 'bookAppointment',
         description:
-          'Book a service at a free start time. Only call after the customer confirmed the service, day and time (and for a home visit, the area and fee). The booking is confirmed immediately. For a home visit set atHome, area (one of homeService.areas) and address; a location the customer shared in this chat is attached automatically. The result has the home visit fee and total.',
+          'Book a service at a free start time. Only call after the customer confirmed the service, day and time (and for a home visit, the area and fee). If the shop requires payment, the booking comes back with status PENDING_PAYMENT and a payment link (payment.launchUrl, payment.amountCents, payment.holdUntil): the time is only held until then and is confirmed once paid in full. Otherwise it is confirmed immediately. For a home visit set atHome, area (one of homeService.areas) and address; a location the customer shared in this chat is attached automatically. The result has the home visit fee and total.',
         parameters: {
           type: 'object',
           properties: {
@@ -634,6 +634,12 @@ function summarizeBooking(booking: {
   homeArea?: string | null;
   homeFeeCents?: number;
   service: { name: string };
+  payment?: {
+    launchUrl: string | null;
+    amountCents: number;
+    expiresAt: Date;
+    status: string;
+  } | null;
 }) {
   const homeFeeCents =
     booking.atHome === true ? (booking.homeFeeCents ?? 0) : 0;
@@ -651,6 +657,21 @@ function summarizeBooking(booking: {
           homeArea: booking.homeArea ?? null,
           homeFeeCents,
           totalCents: booking.priceCents + homeFeeCents,
+        }
+      : {}),
+    // Held until paid in full: the link to pay and until when it is held.
+    ...(booking.status === 'PENDING_PAYMENT' &&
+    booking.payment !== undefined &&
+    booking.payment !== null
+      ? {
+          payment: {
+            launchUrl: booking.payment.launchUrl,
+            amountCents: booking.payment.amountCents,
+            holdUntil: formatDateTime(booking.payment.expiresAt).replace(
+              'T',
+              ' ',
+            ),
+          },
         }
       : {}),
   };

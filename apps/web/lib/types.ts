@@ -74,6 +74,8 @@ export type HomeServiceArea = { area: string; feeCents: number };
 
 export type BookingSettings = {
   capacity: number;
+  /** Bookings are only confirmed once paid in full. */
+  requiresPayment: boolean;
   homeService: {
     enabled: boolean;
     travelMinutes: number;
@@ -92,7 +94,8 @@ export type BookingRow = {
   id: string;
   startsAt: string;
   endsAt: string;
-  status: 'CONFIRMED' | 'CANCELLED';
+  /** PENDING_PAYMENT: time held until the customer pays in full. */
+  status: 'PENDING_PAYMENT' | 'CONFIRMED' | 'CANCELLED';
   priceCents: number;
   currency: string;
   note: string | null;

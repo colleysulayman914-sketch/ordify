@@ -221,6 +221,8 @@ model Business {
   category              BusinessCategory @default(OTHER)
   /// How many customers a service business can serve at the same time (chairs, beds...).
   bookingCapacity       Int      @default(1) @map("booking_capacity")
+  /// Bookings are only confirmed once paid in full (held until then).
+  bookingRequiresPayment Boolean @default(true) @map("booking_requires_payment")
   /// Service businesses that also visit customers at home (barbers, braiders...).
   homeServiceEnabled    Boolean  @default(false) @map("home_service_enabled")
   /// Time blocked before and after a home visit for travelling.
@@ -516,7 +518,9 @@ model OrderItem {
 model Payment {
   id              String               @id @db.Uuid
   businessId      String               @map("business_id") @db.Uuid
-  orderId         String               @unique @map("order_id") @db.Uuid
+  /// Exactly one of orderId / bookingId is set (checked in the database).
+  orderId         String?              @unique @map("order_id") @db.Uuid
+  bookingId       String?              @unique @map("booking_id") @db.Uuid
   provider        PaymentProvider      @default(MODEM)
   chargeState     ChargeAttempt        @default(IDLE) @map("charge_state")
   sessionId       String?              @unique @map("session_id") @db.VarChar(128)
@@ -531,7 +535,8 @@ model Payment {
   updatedAt       DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
-  order    Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  order    Order?   @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  booking  Booking? @relation(fields: [bookingId], references: [id], onDelete: Restrict)
 
   @@index([status, expiresAt], map: "payments_status_expires_idx")
   @@map("payments")
@@ -581,6 +586,8 @@ model SubscriptionPayment {
 }
 
 enum BookingStatus {
+  /// Slot held while the customer pays in full; released if they do not.
+  PENDING_PAYMENT
   CONFIRMED
   CANCELLED
 
@@ -650,12 +657,15 @@ model Booking {
   homeFeeCents  Int     @default(0) @map("home_fee_cents")
   /// Travel time blocked before and after the visit, copied from the shop.
   travelMinutes Int     @default(0) @map("travel_minutes")
+  /// When the full payment arrived, for shops that require it.
+  paidAt        DateTime? @map("paid_at") @db.Timestamptz(6)
   createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt  DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
   service  Service  @relation(fields: [serviceId], references: [id], onDelete: Restrict)
   customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  payment  Payment?
 
   @@index([businessId, startsAt], map: "bookings_business_starts_idx")
   @@index([customerId, startsAt], map: "bookings_customer_starts_idx")

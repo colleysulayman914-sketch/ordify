@@ -1154,3 +1154,9 @@ button:hover > .btn-arrow svg + svg {
 .inbox-list__item--active {
   background: var(--tint-red);
 }
+
+/* Bookings held until the customer pays. */
+.booking-item__unpaid {
+  background: var(--tint-red);
+  color: var(--brand-red-hover);
+}

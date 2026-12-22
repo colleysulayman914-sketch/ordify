@@ -94,6 +94,11 @@ export default async function BookingsPage({ params }: PageProps) {
                           <span className="booking-item__main">
                             <strong>
                               {booking.service.name}
+                              {booking.status === 'PENDING_PAYMENT' ? (
+                                <span className="booking-item__home booking-item__unpaid">
+                                  Awaiting payment
+                                </span>
+                              ) : null}
                               {booking.atHome ? (
                                 <span className="booking-item__home">
                                   Home visit

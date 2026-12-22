@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { ConflictError } from '../../common/errors';
 import {
+  BookingStatus,
   ChargeAttempt,
   OrderStatus,
   PaymentProvider,
@@ -19,6 +20,7 @@ import {
 import { APP_CONFIG, type AppConfig } from '../../common/config';
 import { newId } from '../../common/ids';
 import { PrismaService } from '../../common/prisma';
+import { formatDateTime } from '../bookings/booking-slots';
 import { InventoryService } from '../inventory/inventory.service';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import { SUBSCRIPTION_CLIENT_REF_PREFIX } from '../subscriptions/subscription.types';
@@ -67,6 +69,23 @@ type PaymentWithOrder = {
     customer: { phone: string | null };
     business: { whatsappPhoneNumberId: string | null };
   };
+};
+
+/** What a booking payment needs to confirm, release or message about it. */
+const BOOKING_PAYMENT_INCLUDE = {
+  include: {
+    service: { select: { name: true } },
+    customer: { select: { phone: true } },
+    business: { select: { name: true, whatsappPhoneNumberId: true } },
+  },
+} as const;
+
+type BookingForPayment = {
+  id: string;
+  startsAt: Date;
+  service: { name: string };
+  customer: { phone: string | null };
+  business: { name: string; whatsappPhoneNumberId: string | null };
 };
 
 const TERMINAL_PAYMENT_STATUSES: PaymentSessionStatus[] = [
@@ -550,6 +569,7 @@ export class PaymentsService {
           : { sessionId: sessionId ?? '' },
       include: {
         order: { include: { items: true, customer: true, business: true } },
+        booking: BOOKING_PAYMENT_INCLUDE,
       },
     });
 
@@ -575,45 +595,181 @@ export class PaymentsService {
 
     this.assertWebhookAmount(payload, payment);
 
+    // A service booking: confirm it now that it is paid in full.
+    if (payment.booking !== null && payment.booking !== undefined) {
+      await this.settleBookingPayment(payment.id, payment.booking, chargeId);
+      return;
+    }
+
+    if (payment.order === null || payment.orderId === null) {
+      this.logger.error(
+        { paymentId: payment.id },
+        'Paid payment has neither an order nor a booking',
+      );
+      return;
+    }
+    const orderPayment: PaymentWithOrder = {
+      ...payment,
+      orderId: payment.orderId,
+      order: payment.order,
+    };
+
     const awaiting =
-      payment.order.status === undefined ||
-      payment.order.status === OrderStatus.AWAITING_PAYMENT;
+      orderPayment.order.status === undefined ||
+      orderPayment.order.status === OrderStatus.AWAITING_PAYMENT;
     const fulfillment = awaiting ? 'reserved' : 'available';
 
     try {
       if (fulfillment === 'reserved') {
         await this.inventory.assertReservedForOrderItems(
-          payment.businessId,
-          payment.order.items,
+          orderPayment.businessId,
+          orderPayment.order.items,
         );
       } else {
         await this.inventory.assertAvailableForOrderItems(
-          payment.businessId,
-          payment.order.items,
+          orderPayment.businessId,
+          orderPayment.order.items,
         );
       }
     } catch (error) {
       if (error instanceof ConflictError) {
         this.logger.error(
           {
-            paymentId: payment.id,
-            orderId: payment.orderId,
+            paymentId: orderPayment.id,
+            orderId: orderPayment.orderId,
             err: error.message,
           },
           'Payment received but stock cannot be sold',
         );
-        await this.applyPaidUnfulfilled(payment, chargeId);
+        await this.applyPaidUnfulfilled(orderPayment, chargeId);
         return;
       }
       throw error;
     }
 
-    const claimed = await this.applyPaid(payment, chargeId, fulfillment);
+    const claimed = await this.applyPaid(orderPayment, chargeId, fulfillment);
     if (claimed) {
       await this.notifyCustomer({
         business: payment.order.business,
         customerPhone: payment.order.customer.phone,
-        body: `Payment received. Your order ${payment.orderId} is confirmed. Thank you for shopping with us.`,
+        body: `Payment received. Your order ${orderPayment.orderId} is confirmed. Thank you for shopping with us.`,
+      });
+    }
+  }
+
+  // ─── Service bookings paid in full ─────────────────────────────────────
+
+  /**
+   * Hold-and-pay for a service booking: one pending payment row and an
+   * Ordify checkout link for the full amount (service + any home-visit fee).
+   * No WhatsApp message here; the assistant shares the link in the chat.
+   */
+  async createForBooking(booking: {
+    id: string;
+    businessId: string;
+    priceCents: number;
+    homeFeeCents: number;
+    currency: string;
+  }): Promise<PaymentLinkSummary> {
+    const existing = await this.prisma.payment.findUnique({
+      where: { bookingId: booking.id },
+    });
+    if (existing !== null) return this.toSummary(existing);
+
+    const paymentId = newId();
+    const payment = await this.prisma.payment.create({
+      data: {
+        id: paymentId,
+        businessId: booking.businessId,
+        bookingId: booking.id,
+        provider: PaymentProvider.MODEM,
+        chargeState: ChargeAttempt.IDLE,
+        sessionId: null,
+        clientReference: booking.id,
+        launchUrl: this.checkoutUrl(paymentId),
+        amountCents: booking.priceCents + booking.homeFeeCents,
+        currency: booking.currency,
+        status: PaymentSessionStatus.PENDING,
+        expiresAt: new Date(
+          Date.now() + this.config.PAYMENT_SESSION_TTL_MINUTES * 60_000,
+        ),
+      },
+    });
+    return this.toSummary(payment);
+  }
+
+  /** The customer or shop cancelled a booking that was still unpaid. */
+  async cancelForBooking(bookingId: string): Promise<void> {
+    await this.prisma.payment.updateMany({
+      where: {
+        bookingId,
+        status: {
+          in: [PaymentSessionStatus.PENDING, PaymentSessionStatus.FAILED],
+        },
+      },
+      data: { status: PaymentSessionStatus.CANCELLED },
+    });
+  }
+
+  /**
+   * Payment arrived for a booking. Normally confirms the held booking. If
+   * the hold had already run out, the money is recorded but the time may
+   * have gone to someone else, so the shop has to rebook or refund.
+   */
+  private async settleBookingPayment(
+    paymentId: string,
+    booking: BookingForPayment,
+    chargeId: string,
+  ): Promise<void> {
+    // Set inside the transaction callback, so widen it for the checks after.
+    let outcome = 'none' as 'confirmed' | 'late' | 'none';
+    await this.prisma.$transaction(async (tx) => {
+      const live = await tx.payment.updateMany({
+        where: {
+          id: paymentId,
+          status: {
+            in: [PaymentSessionStatus.PENDING, PaymentSessionStatus.FAILED],
+          },
+        },
+        data: {
+          status: PaymentSessionStatus.PAID,
+          ...(chargeId.length > 0 ? { webhookEventId: chargeId } : {}),
+        },
+      });
+      if (live.count > 0) {
+        const held = await tx.booking.updateMany({
+          where: { id: booking.id, status: BookingStatus.PENDING_PAYMENT },
+          data: { status: BookingStatus.CONFIRMED, paidAt: new Date() },
+        });
+        outcome = held.count > 0 ? 'confirmed' : 'late';
+        return;
+      }
+      const late = await tx.payment.updateMany({
+        where: { id: paymentId, status: { in: TERMINAL_PAYMENT_STATUSES } },
+        data: {
+          status: PaymentSessionStatus.PAID,
+          ...(chargeId.length > 0 ? { webhookEventId: chargeId } : {}),
+        },
+      });
+      if (late.count > 0) outcome = 'late';
+    });
+
+    const when = formatDateTime(booking.startsAt).replace('T', ' at ');
+    if (outcome === 'confirmed') {
+      await this.notifyCustomer({
+        business: booking.business,
+        customerPhone: booking.customer.phone,
+        body: `Payment received. Your ${booking.service.name} booking on ${when} is confirmed. Thank you.`,
+      });
+    } else if (outcome === 'late') {
+      this.logger.error(
+        { paymentId, bookingId: booking.id },
+        'Booking paid after its hold ran out; needs rebooking or a refund',
+      );
+      await this.notifyCustomer({
+        business: booking.business,
+        customerPhone: booking.customer.phone,
+        body: `We received your payment, but the time held for your ${booking.service.name} booking on ${when} had already run out. Someone from ${booking.business.name} will contact you to arrange a new time or a refund.`,
       });
     }
   }
@@ -673,10 +829,28 @@ export class PaymentsService {
       throw error;
     }
 
-    const order = await this.prisma.order.findUnique({
-      where: { id: payment.orderId },
-      include: { customer: true, business: true },
-    });
+    if (payment.bookingId !== null && payment.bookingId !== undefined) {
+      const booking = await this.prisma.booking.findUnique({
+        where: { id: payment.bookingId },
+        ...BOOKING_PAYMENT_INCLUDE,
+      });
+      if (booking !== null) {
+        await this.notifyCustomer({
+          business: booking.business,
+          customerPhone: booking.customer.phone,
+          body: `Payment did not go through. Your ${booking.service.name} time is still held for now. Open your payment link to try again.`,
+        });
+      }
+      return;
+    }
+
+    const order =
+      payment.orderId === null
+        ? null
+        : await this.prisma.order.findUnique({
+            where: { id: payment.orderId },
+            include: { customer: true, business: true },
+          });
     if (order !== null) {
       await this.notifyCustomer({
         business: order.business,
@@ -807,6 +981,7 @@ export class PaymentsService {
       where: { id: paymentId },
       include: {
         order: { include: { items: true, customer: true, business: true } },
+        booking: BOOKING_PAYMENT_INCLUDE,
       },
     });
     if (
@@ -816,6 +991,45 @@ export class PaymentsService {
     ) {
       return false;
     }
+
+    // A held booking that was never paid: free the time again.
+    if (payment.booking !== null && payment.booking !== undefined) {
+      const booking = payment.booking;
+      let released = false;
+      await this.prisma.$transaction(async (tx) => {
+        const result = await tx.payment.updateMany({
+          where: {
+            id: payment.id,
+            status: {
+              in: [PaymentSessionStatus.PENDING, PaymentSessionStatus.FAILED],
+            },
+          },
+          data: {
+            status: nextStatus,
+            ...(webhookEventId !== undefined ? { webhookEventId } : {}),
+          },
+        });
+        if (result.count === 0) return;
+        released = true;
+        await tx.booking.updateMany({
+          where: { id: booking.id, status: BookingStatus.PENDING_PAYMENT },
+          data: { status: BookingStatus.CANCELLED },
+        });
+      });
+      if (released && nextStatus === PaymentSessionStatus.EXPIRED) {
+        const when = formatDateTime(booking.startsAt).replace('T', ' at ');
+        await this.notifyCustomer({
+          business: booking.business,
+          customerPhone: booking.customer.phone,
+          body: `The time held for your ${booking.service.name} booking on ${when} has been released because payment was not completed. Message us here to book again.`,
+        });
+      }
+      return released;
+    }
+
+    if (payment.order === null || payment.orderId === null) return false;
+    const order = payment.order;
+    const orderId = payment.orderId;
 
     let claimed = false;
     await this.prisma.$transaction(async (tx) => {
@@ -837,14 +1051,14 @@ export class PaymentsService {
       claimed = true;
 
       await tx.order.update({
-        where: { id: payment.orderId },
+        where: { id: orderId },
         data: {
           status: OrderStatus.CANCELLED,
           paymentStatus: PaymentStatus.CANCELLED,
         },
       });
 
-      for (const item of payment.order.items) {
+      for (const item of order.items) {
         const product = await tx.product.findFirst({
           where: { id: item.productId, businessId: payment.businessId },
           include: { inventory: true },
@@ -864,9 +1078,9 @@ export class PaymentsService {
 
     if (claimed) {
       await this.notifyCustomer({
-        business: payment.order.business,
-        customerPhone: payment.order.customer.phone,
-        body: `Payment window closed for order ${payment.orderId}. Reserved items were released. You can checkout again anytime.`,
+        business: order.business,
+        customerPhone: order.customer.phone,
+        body: `Payment window closed for order ${orderId}. Reserved items were released. You can checkout again anytime.`,
       });
     }
 
