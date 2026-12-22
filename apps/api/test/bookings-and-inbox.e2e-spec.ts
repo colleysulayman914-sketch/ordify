@@ -545,4 +545,98 @@ describe('Bookings and staff inbox (e2e)', () => {
       expect(slots.slots).toContain('11:00');
     });
   });
+
+  describe('limits on what one customer can do', () => {
+    const day = new Date(Date.now() + 4 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+
+    async function newCustomer(phone: string) {
+      // A first message creates the customer and the chat.
+      await send(phone, 'hello');
+      return prisma.customer.findFirstOrThrow({ where: { phone } });
+    }
+
+    it('allows one unpaid hold at a time', async () => {
+      await http()
+        .put(`/v1/businesses/${businessId}/booking-settings`)
+        .set(auth)
+        .send({ requiresPayment: true })
+        .expect(200);
+      const kofi = await newCustomer(`2205${stamp}`);
+      const bookings = app.get(BookingsService);
+      const held = await bookings.book({
+        businessId,
+        customerId: kofi.id,
+        serviceId: haircutId,
+        startsAt: `${day}T09:00`,
+      });
+      expect(held.status).toBe('PENDING_PAYMENT');
+      await expect(
+        bookings.book({
+          businessId,
+          customerId: kofi.id,
+          serviceId: haircutId,
+          startsAt: `${day}T11:00`,
+        }),
+      ).rejects.toThrow('already has a booking waiting for payment');
+    });
+
+    it('sends repeat cancellers to the shop', async () => {
+      await http()
+        .put(`/v1/businesses/${businessId}/booking-settings`)
+        .set(auth)
+        .send({ requiresPayment: false })
+        .expect(200);
+      const binta = await newCustomer(`2206${stamp}`);
+      const bookings = app.get(BookingsService);
+      for (const time of ['13:00', '14:00', '15:00']) {
+        const booking = await bookings.book({
+          businessId,
+          customerId: binta.id,
+          serviceId: haircutId,
+          startsAt: `${day}T${time}`,
+        });
+        await bookings.cancel(businessId, booking.id, {
+          customerId: binta.id,
+        });
+      }
+      await expect(
+        bookings.book({
+          businessId,
+          customerId: binta.id,
+          serviceId: haircutId,
+          startsAt: `${day}T16:00`,
+        }),
+      ).rejects.toThrow('have to be arranged by the shop');
+
+      const reasons = await prisma.booking.findMany({
+        where: { customerId: binta.id },
+        select: { cancelReason: true, cancelledAt: true },
+      });
+      expect(reasons.every((b) => b.cancelReason === 'CUSTOMER')).toBe(true);
+      expect(reasons.every((b) => b.cancelledAt !== null)).toBe(true);
+    });
+
+    it('leaves paid bookings to the shop', async () => {
+      const paid = await prisma.booking.findFirstOrThrow({
+        where: { businessId, paidAt: { not: null }, status: 'CONFIRMED' },
+      });
+      await expect(
+        app.get(BookingsService).cancel(businessId, paid.id, {
+          customerId: paid.customerId,
+        }),
+      ).rejects.toThrow('already paid');
+    });
+
+    it('pauses replies to a customer who floods the chat, with one notice', async () => {
+      const musa = `2209${stamp}`;
+      for (let i = 1; i <= 12; i += 1) {
+        expect(await send(musa, `hi ${i}`)).not.toBeNull();
+      }
+      expect(await send(musa, 'hi 13')).toContain('faster than we can reply');
+      // Told once; after that the shop stays quiet until the window passes.
+      expect(await send(musa, 'hi 14')).toBeNull();
+    });
+  });
 });

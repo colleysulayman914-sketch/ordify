@@ -176,7 +176,11 @@ describe('PaymentsService · booking payments', () => {
 
     expect(tx.booking.updateMany).toHaveBeenCalledWith({
       where: { id: 'bk-1', status: BookingStatus.PENDING_PAYMENT },
-      data: { status: BookingStatus.CANCELLED },
+      data: {
+        status: BookingStatus.CANCELLED,
+        cancelReason: 'UNPAID',
+        cancelledAt: expect.any(Date),
+      },
     });
     expect(whatsapp.sendText.mock.calls[0][0].body).toContain(
       'has been released because payment was not completed',

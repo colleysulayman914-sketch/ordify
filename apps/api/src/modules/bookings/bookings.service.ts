@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  BookingCancelReason,
   BookingStatus,
   MessageDirection,
   type Prisma,
@@ -13,6 +14,11 @@ import { newId } from '../../common/ids';
 import { PrismaService } from '../../common/prisma';
 import { PaymentsService } from '../payments/payments.service';
 import { WhatsAppClient } from '../whatsapp/whatsapp.client';
+import {
+  BOOKING_LIMITS,
+  BOOKING_LIMIT_MESSAGES,
+  assertCustomerMayCancel,
+} from './booking-limits';
 import {
   SLOT_PROBLEM_MESSAGES,
   availableSlots,
@@ -347,6 +353,12 @@ export class BookingsService {
 
     const booking = await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${input.businessId}))`;
+      await this.assertCustomerMayBook(
+        tx,
+        input.businessId,
+        input.customerId,
+        now,
+      );
       const { hours, capacity, existing } = await this.dayContext(
         tx,
         input.businessId,
@@ -468,13 +480,21 @@ export class BookingsService {
     });
     if (booking === null) throw new NotFoundException('Booking not found.');
     if (booking.status === BookingStatus.CANCELLED) return booking;
+    if (by !== 'shop') assertCustomerMayCancel(booking, new Date());
     if (booking.status === BookingStatus.PENDING_PAYMENT) {
       await this.payments.cancelForBooking(booking.id);
     }
 
     const updated = await this.prisma.booking.update({
       where: { id: bookingId },
-      data: { status: BookingStatus.CANCELLED },
+      data: {
+        status: BookingStatus.CANCELLED,
+        cancelReason:
+          by === 'shop'
+            ? BookingCancelReason.SHOP
+            : BookingCancelReason.CUSTOMER,
+        cancelledAt: new Date(),
+      },
       include: { service: true },
     });
 
@@ -495,6 +515,54 @@ export class BookingsService {
       }
     }
     return updated;
+  }
+
+  /** Stop one customer tying up the diary (see booking-limits.ts). */
+  private async assertCustomerMayBook(
+    db: Prisma.TransactionClient,
+    businessId: string,
+    customerId: string,
+    now: Date,
+  ): Promise<void> {
+    const since = new Date(
+      now.getTime() - BOOKING_LIMITS.cancellationWindowDays * DAY_MS,
+    );
+    const [unpaid, upcoming, cancelled] = await Promise.all([
+      db.booking.count({
+        where: {
+          businessId,
+          customerId,
+          status: BookingStatus.PENDING_PAYMENT,
+        },
+      }),
+      db.booking.count({
+        where: {
+          businessId,
+          customerId,
+          status: { in: ACTIVE_BOOKING_STATUSES },
+          endsAt: { gt: now },
+        },
+      }),
+      db.booking.count({
+        where: {
+          businessId,
+          customerId,
+          cancelReason: {
+            in: [BookingCancelReason.CUSTOMER, BookingCancelReason.UNPAID],
+          },
+          cancelledAt: { gte: since },
+        },
+      }),
+    ]);
+    if (cancelled >= BOOKING_LIMITS.recentCancellations) {
+      throw new BadRequestException(BOOKING_LIMIT_MESSAGES.recentCancellations);
+    }
+    if (unpaid >= BOOKING_LIMITS.unpaidHolds) {
+      throw new BadRequestException(BOOKING_LIMIT_MESSAGES.unpaidHold);
+    }
+    if (upcoming >= BOOKING_LIMITS.upcoming) {
+      throw new BadRequestException(BOOKING_LIMIT_MESSAGES.upcoming);
+    }
   }
 
   private async dayContext(
