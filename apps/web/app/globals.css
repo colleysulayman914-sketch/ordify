@@ -46,6 +46,11 @@
   --font-sans: var(--font-onest);
 }
 
+/* Set here now that the font is bundled (@fontsource) instead of next/font. */
+:root {
+  --font-onest: 'Onest';
+}
+
 body {
   background-color: var(--bg-light);
   color: var(--text-dark);

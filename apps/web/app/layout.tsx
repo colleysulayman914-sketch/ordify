@@ -1,18 +1,18 @@
 import type { Metadata } from 'next';
-import { Onest } from 'next/font/google';
+// One family for the whole product: clear figures for dalasi prices, and
+// enough weight range for big headlines and dense dashboard tables. Bundled
+// from @fontsource rather than next/font/google, whose build-time download
+// from Google failed on Vercel's build servers.
+import '@fontsource/onest/latin-400.css';
+import '@fontsource/onest/latin-500.css';
+import '@fontsource/onest/latin-600.css';
+import '@fontsource/onest/latin-700.css';
+import '@fontsource/onest/latin-800.css';
 import { Providers } from '@/components/Providers';
 import './globals.css';
 import './marketing.css';
 import './admin.css';
 import './admin-theme.css';
-
-// One family for the whole product: clear figures for dalasi prices, and
-// enough weight range for big headlines and dense dashboard tables.
-const onest = Onest({
-  variable: '--font-onest',
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700', '800'],
-});
 
 export const metadata: Metadata = {
   title: 'Ordify: sell and take bookings on WhatsApp',
@@ -35,7 +35,7 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body className={`${onest.variable} antialiased`}>
+      <body className="antialiased">
         <Providers>{children}</Providers>
       </body>
     </html>
