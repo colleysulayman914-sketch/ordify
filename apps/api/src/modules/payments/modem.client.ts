@@ -52,6 +52,7 @@ export class ModemClient {
       return {
         paymentIntentId: `mpi-mock-${input.clientReference}`,
         expiresAt: new Date(Date.now() + ttlMs).toISOString(),
+        paymentLink: null,
       };
     }
 
@@ -134,7 +135,18 @@ export class ModemClient {
     return {
       paymentIntentId,
       expiresAt: data?.expires_at ?? null,
+      paymentLink: safeLink(data?.payment_link),
     };
+  }
+}
+
+/** Only an https link is followed from our checkout page. */
+function safeLink(value: string | undefined): string | null {
+  if (value === undefined) return null;
+  try {
+    return new URL(value).protocol === 'https:' ? value : null;
+  } catch {
+    return null;
   }
 }
 

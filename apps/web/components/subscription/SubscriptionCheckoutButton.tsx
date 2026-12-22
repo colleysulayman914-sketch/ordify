@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import {
-  MOBILE_MONEY_ACCOUNT_LENGTH,
+  isMobileMoneyNumber,
   MobileMoneyFields,
 } from '@/components/pay/MobileMoneyFields';
 import {
@@ -74,7 +74,7 @@ export function SubscriptionCheckoutButton({
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    if (accountNumber.length !== MOBILE_MONEY_ACCOUNT_LENGTH || submitting) return;
+    if (!isMobileMoneyNumber(accountNumber) || submitting) return;
     setSubmitting(true);
     setMessage(null);
     const result = await startSubscriptionCheckout(businessId, {
@@ -161,7 +161,7 @@ export function SubscriptionCheckoutButton({
                       className="btn-primary"
                       disabled={
                         submitting ||
-                        accountNumber.length !== MOBILE_MONEY_ACCOUNT_LENGTH
+                        !isMobileMoneyNumber(accountNumber)
                       }
                     >
                       {submitting ? 'Sending…' : 'Pay 999 GMD'}

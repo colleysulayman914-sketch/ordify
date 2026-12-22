@@ -88,6 +88,16 @@ type BookingForPayment = {
   business: { name: string; whatsappPhoneNumberId: string | null };
 };
 
+/** "Thu 24 Dec, 16:00" in Gambia time, for the payment page. */
+const CHECKOUT_WHEN = new Intl.DateTimeFormat('en-GB', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: 'Africa/Banjul',
+});
+
 const TERMINAL_PAYMENT_STATUSES: PaymentSessionStatus[] = [
   PaymentSessionStatus.EXPIRED,
   PaymentSessionStatus.CANCELLED,
@@ -244,11 +254,29 @@ export class PaymentsService {
   async getPublicCheckout(paymentId: string): Promise<PublicCheckoutView> {
     const payment = await this.prisma.payment.findUnique({
       where: { id: paymentId },
+      include: {
+        business: { select: { name: true } },
+        booking: {
+          select: { startsAt: true, service: { select: { name: true } } },
+        },
+        order: { select: { _count: { select: { items: true } } } },
+      },
     });
     if (payment === null) {
       throw new NotFoundException('Checkout not found.');
     }
-    return this.toPublicCheckout(payment);
+    let purpose: string;
+    if (payment.booking !== null) {
+      purpose = `${payment.booking.service.name}, ${CHECKOUT_WHEN.format(payment.booking.startsAt)}`;
+    } else {
+      const items = payment.order?._count.items ?? 0;
+      purpose = `Order of ${items} item${items === 1 ? '' : 's'}`;
+    }
+    return {
+      ...this.toPublicCheckout(payment),
+      businessName: payment.business.name,
+      purpose,
+    };
   }
 
   /**
@@ -316,6 +344,7 @@ export class PaymentsService {
         data: {
           sessionId: intent.paymentIntentId,
           chargeState: ChargeAttempt.CHARGED,
+          checkoutUrl: intent.paymentLink,
           ...(intent.expiresAt !== null
             ? { expiresAt: new Date(intent.expiresAt) }
             : {}),
@@ -335,7 +364,7 @@ export class PaymentsService {
           },
         });
         throw new BadRequestException(
-          'Mobile money rejected that number. Check the network and the 9-digit account number.',
+          'Mobile money rejected that number. Check the network and the number (7 digits, without +220).',
         );
       }
 
@@ -1235,6 +1264,7 @@ export class PaymentsService {
     status: PaymentSessionStatus;
     chargeState: ChargeAttempt;
     expiresAt: Date;
+    checkoutUrl?: string | null;
   }): PublicCheckoutView {
     return {
       id: payment.id,
@@ -1247,6 +1277,12 @@ export class PaymentsService {
       confirming:
         payment.chargeState === ChargeAttempt.UNKNOWN ||
         payment.chargeState === ChargeAttempt.SUBMITTING,
+      // Only while the sent charge is still open.
+      checkoutUrl:
+        payment.chargeState === ChargeAttempt.CHARGED &&
+        payment.status === PaymentSessionStatus.PENDING
+          ? (payment.checkoutUrl ?? null)
+          : null,
     };
   }
 }
