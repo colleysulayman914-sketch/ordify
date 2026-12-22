@@ -68,6 +68,9 @@ describe('business categories', () => {
     expect(prompt).toContain('Do not use emojis');
     expect(prompt).toContain('one item per line starting with "- "');
     expect(prompt).toContain('Only talk about what this shop sells and offers');
+    // A bare greeting gets a welcome and "how may I help", not a price list.
+    expect(prompt).toContain('When the customer only greets you');
+    expect(prompt).toContain('do not list products, services or prices yet');
     // Home visits: ask where the customer is before quoting an area fee.
     expect(prompt).toContain(
       'do not list the home-visit areas or fees unprompted',
