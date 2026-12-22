@@ -34,7 +34,7 @@ describe('PaymentsService inventory guards', () => {
     createDirectCharge: jest.fn(),
   };
 
-  const whatsapp = { sendText: jest.fn() };
+  const whatsapp = { sendText: jest.fn(), canSend: jest.fn(() => false) };
   const subscriptions = { handleWebhookPayload: jest.fn() };
 
   let service: PaymentsService;

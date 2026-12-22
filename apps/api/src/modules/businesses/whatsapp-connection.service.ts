@@ -15,6 +15,8 @@ import {
   WhatsAppOnboardingClient,
   type CodeMethod,
 } from '../whatsapp/whatsapp-onboarding.client';
+import { isTwilioNumberId, numberFromTwilioId } from '../whatsapp/twilio';
+import { TwilioWhatsAppClient } from '../whatsapp/twilio.client';
 import type { SetWhatsAppNumberDto } from './dto/whatsapp-connection.dto';
 import { formatWhatsAppPhone, parseWhatsAppPhone } from './whatsapp-phone';
 
@@ -31,6 +33,15 @@ export interface WhatsAppConnectionView {
   connectedAt: Date | null;
   /** Meta display-name review status, e.g. PENDING_REVIEW or APPROVED. */
   nameStatus?: string;
+  /** Twilio's WhatsApp sandbox, for testing without our own Meta app. */
+  twilioSandbox: {
+    /** Twilio is set up on the server, so the sandbox can be used. */
+    available: boolean;
+    /** This shop is answering on the sandbox. */
+    inUse: boolean;
+    /** The sandbox number customers message, e.g. +14155238886. */
+    number: string | null;
+  };
 }
 
 /**
@@ -44,14 +55,16 @@ export class WhatsAppConnectionService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly onboarding: WhatsAppOnboardingClient,
+    private readonly twilio: TwilioWhatsAppClient,
   ) {}
 
   async get(businessId: string): Promise<WhatsAppConnectionView> {
     const business = await this.load(businessId);
-    const view = toView(business);
+    const view = this.toView(business);
     if (
       business.whatsappStatus !== WhatsAppConnectionStatus.CONNECTED ||
-      business.whatsappPhoneNumberId === null
+      business.whatsappPhoneNumberId === null ||
+      isTwilioNumberId(business.whatsappPhoneNumberId)
     ) {
       return view;
     }
@@ -95,7 +108,7 @@ export class WhatsAppConnectionService {
           }
         : {}),
     });
-    return toView(updated);
+    return this.toView(updated);
   }
 
   async requestCode(
@@ -138,7 +151,7 @@ export class WhatsAppConnectionService {
       where: { id: businessId },
       data: { whatsappStatus: WhatsAppConnectionStatus.CODE_SENT },
     });
-    return toView(updated);
+    return this.toView(updated);
   }
 
   async verifyCode(
@@ -147,7 +160,7 @@ export class WhatsAppConnectionService {
   ): Promise<WhatsAppConnectionView> {
     const business = await this.load(businessId);
     if (business.whatsappStatus === WhatsAppConnectionStatus.CONNECTED) {
-      return toView(business);
+      return this.toView(business);
     }
     const phoneNumberId = business.whatsappPhoneNumberId;
     if (
@@ -184,7 +197,84 @@ export class WhatsAppConnectionService {
         whatsappConnectedAt: new Date(),
       },
     });
-    return toView(updated);
+    return this.toView(updated);
+  }
+
+  /**
+   * Answer customers on Twilio's WhatsApp sandbox instead of the shop's own
+   * number, e.g. while the Meta app is waiting for review. One shop at a time.
+   */
+  async useTwilioSandbox(businessId: string): Promise<WhatsAppConnectionView> {
+    const numberId = this.twilio.numberId();
+    if (numberId === null) {
+      throw new BadRequestException(
+        'Twilio is not set up on the server yet (TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_WHATSAPP_NUMBER).',
+      );
+    }
+    const business = await this.load(businessId);
+    if (business.whatsappPhoneNumberId === numberId) {
+      return this.toView(business);
+    }
+    if (business.whatsappStatus === WhatsAppConnectionStatus.CONNECTED) {
+      throw new BadRequestException(
+        'This shop is already connected to its own WhatsApp number.',
+      );
+    }
+    try {
+      const updated = await this.prisma.business.update({
+        where: { id: businessId },
+        data: {
+          whatsappPhoneNumberId: numberId,
+          whatsappStatus: WhatsAppConnectionStatus.CONNECTED,
+          whatsappConnectedAt: new Date(),
+        },
+      });
+      return this.toView(updated);
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException(
+          'Another shop is already using the Twilio sandbox. Stop it there first.',
+        );
+      }
+      throw error;
+    }
+  }
+
+  /** Stop using the Twilio sandbox, so the shop can connect its own number. */
+  async stopTwilioSandbox(businessId: string): Promise<WhatsAppConnectionView> {
+    const business = await this.load(businessId);
+    if (!isTwilioNumberId(business.whatsappPhoneNumberId)) {
+      return this.toView(business);
+    }
+    const updated = await this.prisma.business.update({
+      where: { id: businessId },
+      data: {
+        whatsappPhoneNumberId: null,
+        whatsappStatus: WhatsAppConnectionStatus.NOT_STARTED,
+        whatsappConnectedAt: null,
+      },
+    });
+    return this.toView(updated);
+  }
+
+  private toView(business: Business): WhatsAppConnectionView {
+    const inUse = isTwilioNumberId(business.whatsappPhoneNumberId);
+    const sandboxId = this.twilio.numberId();
+    return {
+      ...baseView(business),
+      twilioSandbox: {
+        available: sandboxId !== null,
+        inUse,
+        number: inUse
+          ? numberFromTwilioId(business.whatsappPhoneNumberId!)
+          : sandboxId !== null
+            ? numberFromTwilioId(sandboxId)
+            : null,
+      },
+    };
   }
 
   private async isAlreadyVerified(phoneNumberId: string): Promise<boolean> {
@@ -231,7 +321,9 @@ function displayNameFor(business: Business): string {
   return business.whatsappDisplayName ?? business.name;
 }
 
-function toView(business: Business): WhatsAppConnectionView {
+function baseView(
+  business: Business,
+): Omit<WhatsAppConnectionView, 'twilioSandbox'> {
   return {
     countryCode: business.whatsappCountryCode,
     phoneNumber: business.whatsappPhoneNumber,

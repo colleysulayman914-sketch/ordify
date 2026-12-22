@@ -5,6 +5,7 @@ import {
   Get,
   Headers,
   HttpCode,
+  Inject,
   Post,
   Query,
   Req,
@@ -12,6 +13,7 @@ import {
 } from '@nestjs/common';
 import { SkipThrottle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
+import { APP_CONFIG, type AppConfig } from '../../common/config';
 import { WhatsAppService } from './whatsapp.service';
 import type { WhatsAppWebhookPayload } from './whatsapp.types';
 
@@ -20,7 +22,10 @@ type RawBodyRequest = Request & { rawBody?: Buffer };
 @Controller('whatsapp')
 @SkipThrottle()
 export class WhatsAppController {
-  constructor(private readonly whatsapp: WhatsAppService) {}
+  constructor(
+    private readonly whatsapp: WhatsAppService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+  ) {}
 
   @Get('webhook')
   verify(
@@ -47,5 +52,26 @@ export class WhatsAppController {
     this.whatsapp.assertSignature(rawBody, signature);
     await this.whatsapp.handleWebhookPayload(payload);
     return { status: 'ok' };
+  }
+
+  /**
+   * Twilio's "When a message comes in" webhook (form-encoded). Replies go out
+   * through Twilio's API, so we answer with an empty TwiML response.
+   */
+  @Post('twilio/webhook')
+  async receiveTwilio(
+    @Req() req: Request,
+    @Headers('x-twilio-signature') signature: string | undefined,
+    @Body() params: Record<string, unknown>,
+    @Res() res: Response,
+  ) {
+    await this.whatsapp.handleTwilioWebhook({
+      params: params ?? {},
+      signature,
+      url:
+        this.config.TWILIO_WEBHOOK_URL ??
+        `${req.protocol}://${req.get('host') ?? ''}${req.originalUrl}`,
+    });
+    res.status(200).type('text/xml').send('<Response></Response>');
   }
 }

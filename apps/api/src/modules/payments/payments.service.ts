@@ -968,10 +968,7 @@ export class PaymentsService {
     ) {
       return;
     }
-    if (
-      this.config.WHATSAPP_ACCESS_TOKEN === undefined ||
-      this.config.WHATSAPP_ACCESS_TOKEN.length === 0
-    ) {
+    if (!this.whatsapp.canSend(phoneNumberId)) {
       return;
     }
 

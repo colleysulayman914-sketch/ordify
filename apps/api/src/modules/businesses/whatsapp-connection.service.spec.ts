@@ -5,6 +5,7 @@ import {
   type Business,
 } from '../../generated/prisma/client';
 import type { PrismaService } from '../../common/prisma';
+import type { TwilioWhatsAppClient } from '../whatsapp/twilio.client';
 import type { WhatsAppOnboardingClient } from '../whatsapp/whatsapp-onboarding.client';
 import { WhatsAppConnectionService } from './whatsapp-connection.service';
 
@@ -25,7 +26,7 @@ function makeBusiness(overrides: Partial<Business> = {}): Business {
   } as Business;
 }
 
-function setup(initial: Business) {
+function setup(initial: Business, sandboxId: string | null = null) {
   let row = initial;
   const prisma = {
     business: {
@@ -48,12 +49,74 @@ function setup(initial: Business) {
       .fn()
       .mockResolvedValue({ nameStatus: 'PENDING_REVIEW' }),
   };
+  const twilio = { numberId: jest.fn(() => sandboxId) };
   const service = new WhatsAppConnectionService(
     prisma as unknown as PrismaService,
     onboarding as unknown as WhatsAppOnboardingClient,
+    twilio as unknown as TwilioWhatsAppClient,
   );
   return { service, prisma, onboarding, current: () => row };
 }
+
+describe('WhatsAppConnectionService · Twilio sandbox', () => {
+  const SANDBOX = 'twilio:+14155238886';
+
+  it('connects the shop to the sandbox and back', async () => {
+    const { service, onboarding, current } = setup(makeBusiness(), SANDBOX);
+
+    const on = await service.useTwilioSandbox('b1');
+    expect(on.status).toBe(WhatsAppConnectionStatus.CONNECTED);
+    expect(on.twilioSandbox).toEqual({
+      available: true,
+      inUse: true,
+      number: '+14155238886',
+    });
+    // No Meta lookup for a sandbox shop.
+    await service.get('b1');
+    expect(onboarding.getPhoneNumber).not.toHaveBeenCalled();
+
+    const off = await service.stopTwilioSandbox('b1');
+    expect(off.status).toBe(WhatsAppConnectionStatus.NOT_STARTED);
+    expect(current().whatsappPhoneNumberId).toBeNull();
+    expect(off.twilioSandbox.inUse).toBe(false);
+  });
+
+  it('refuses when Twilio is not configured', async () => {
+    const { service } = setup(makeBusiness());
+    await expect(service.useTwilioSandbox('b1')).rejects.toThrow(
+      'Twilio is not set up',
+    );
+  });
+
+  it('never replaces a real Meta connection', async () => {
+    const { service } = setup(
+      makeBusiness({
+        whatsappPhoneNumberId: 'pn-1',
+        whatsappStatus: WhatsAppConnectionStatus.CONNECTED,
+      }),
+      SANDBOX,
+    );
+    await expect(service.useTwilioSandbox('b1')).rejects.toThrow(
+      'already connected',
+    );
+    await expect(service.stopTwilioSandbox('b1')).resolves.toMatchObject({
+      phoneNumberId: 'pn-1',
+    });
+  });
+
+  it('tells the owner when another shop has the sandbox', async () => {
+    const { service, prisma } = setup(makeBusiness(), SANDBOX);
+    prisma.business.update.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError('Unique constraint', {
+        code: 'P2002',
+        clientVersion: 'test',
+      }),
+    );
+    await expect(service.useTwilioSandbox('b1')).rejects.toThrow(
+      'Another shop is already using the Twilio sandbox',
+    );
+  });
+});
 
 describe('WhatsAppConnectionService', () => {
   it('adds the number, sends a code, then verifies and registers it', async () => {

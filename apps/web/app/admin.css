@@ -2097,3 +2097,10 @@ a.admin-sidebar__section-link:hover,
 .booking-item__address {
   font-size: 14px;
 }
+
+/* Twilio WhatsApp sandbox */
+.whatsapp-sandbox__action {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}

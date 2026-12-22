@@ -78,6 +78,23 @@ export const envSchema = z
       z.string().regex(/^\d{6}$/, 'WHATSAPP_TWO_STEP_PIN must be 6 digits'),
     ),
 
+    // Twilio WhatsApp (e.g. the sandbox), an alternative to our own Meta app.
+    // TWILIO_AUTH_TOKEN=test-mock-token skips Twilio HTTP calls (local / CI).
+    TWILIO_ACCOUNT_SID: optionalText,
+    TWILIO_AUTH_TOKEN: optionalText,
+    // The Twilio WhatsApp number, e.g. +14155238886 for the sandbox.
+    TWILIO_WHATSAPP_NUMBER: optionalWith(
+      z
+        .string()
+        .regex(
+          /^\+?\d{6,15}$/,
+          'TWILIO_WHATSAPP_NUMBER must look like +14155238886',
+        ),
+    ),
+    // The exact webhook URL set in Twilio, when it differs from the URL the
+    // request reaches us on (used to check Twilio's signature).
+    TWILIO_WEBHOOK_URL: optionalWith(z.url()),
+
     // AI — mock by default; set AI_PROVIDER=anthropic + ANTHROPIC_API_KEY for Claude.
     AI_PROVIDER: z.enum(['mock', 'anthropic']).default('mock'),
     AI_MAX_TOOL_ROUNDS: z.coerce.number().int().positive().default(5),

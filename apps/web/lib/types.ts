@@ -150,6 +150,13 @@ export type WhatsAppConnection = {
   connectedAt: string | null;
   /** Meta display-name review status, e.g. PENDING_REVIEW or APPROVED. */
   nameStatus?: string;
+  /** Twilio's WhatsApp sandbox, for testing without our own Meta app. */
+  twilioSandbox: {
+    available: boolean;
+    inUse: boolean;
+    /** The sandbox number, e.g. +14155238886. */
+    number: string | null;
+  };
 };
 
 export type UserMe = {

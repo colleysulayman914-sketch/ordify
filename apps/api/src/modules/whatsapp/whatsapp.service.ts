@@ -21,6 +21,11 @@ import { CustomersService } from '../customers/customers.service';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import { WhatsAppClient } from './whatsapp.client';
 import {
+  twilioNumberId,
+  verifyTwilioSignature,
+  type TwilioInboundParams,
+} from './twilio';
+import {
   normalizeWhatsAppPhone,
   verifyWhatsAppSignature,
 } from './whatsapp.signature';
@@ -117,6 +122,89 @@ export class WhatsAppService {
         }
       }
     }
+  }
+
+  /**
+   * An incoming message from Twilio (e.g. its WhatsApp sandbox). Checked with
+   * Twilio's signature, then handled exactly like a Meta webhook message for
+   * the shop connected to that Twilio number.
+   */
+  async handleTwilioWebhook(input: {
+    params: TwilioInboundParams & Record<string, unknown>;
+    signature: string | undefined;
+    url: string;
+  }): Promise<void> {
+    const authToken = this.config.TWILIO_AUTH_TOKEN;
+    if (authToken === undefined || authToken.length === 0) {
+      throw new ServiceUnavailableException('TWILIO_AUTH_TOKEN is not configured.');
+    }
+    if (
+      !verifyTwilioSignature({
+        authToken,
+        url: input.url,
+        params: input.params,
+        signature: input.signature,
+      })
+    ) {
+      this.logger.warn({ url: input.url }, 'Invalid Twilio signature');
+      throw new BadRequestException('Invalid Twilio signature.');
+    }
+
+    const { params } = input;
+    const to = params.To ?? '';
+    const from = params.WaId ?? params.From ?? '';
+    const sid = params.MessageSid;
+    if (to === '' || from === '' || sid === undefined || sid === '') return;
+
+    const phoneNumberId = twilioNumberId(to);
+    const business = await this.prisma.business.findUnique({
+      where: { whatsappPhoneNumberId: phoneNumberId },
+    });
+    if (business === null) {
+      this.logger.warn(
+        { phoneNumberId },
+        'No shop is using this Twilio WhatsApp number',
+      );
+      return;
+    }
+
+    const latitude = Number(params.Latitude);
+    const longitude = Number(params.Longitude);
+    const isLocation =
+      params.Latitude !== undefined &&
+      params.Longitude !== undefined &&
+      Number.isFinite(latitude) &&
+      Number.isFinite(longitude);
+    const body = params.Body ?? '';
+    const message: InboundMessage = isLocation
+      ? {
+          from: normalizeWhatsAppPhone(from),
+          id: sid,
+          type: 'location',
+          location: {
+            latitude,
+            longitude,
+            ...(params.Label ? { name: params.Label } : {}),
+            ...(params.Address ? { address: params.Address } : {}),
+          },
+        }
+      : {
+          from: normalizeWhatsAppPhone(from),
+          id: sid,
+          type: body.length > 0 ? 'text' : 'unsupported',
+          ...(body.length > 0 ? { text: { body } } : {}),
+        };
+
+    await this.ingestInboundMessage({
+      businessId: business.id,
+      phoneNumberId,
+      message,
+      ...(params.ProfileName ? { contactName: params.ProfileName } : {}),
+      rawPayload: {
+        ...message,
+        provider: 'twilio',
+      } as unknown as Prisma.InputJsonValue,
+    });
   }
 
   /** Used by the BullMQ processor (and mock path) to send an AI reply. */
@@ -313,10 +401,7 @@ export class WhatsAppService {
     const body =
       'This shop is temporarily unavailable. Please try again later.';
 
-    if (
-      this.config.WHATSAPP_ACCESS_TOKEN === undefined ||
-      this.config.WHATSAPP_ACCESS_TOKEN.length === 0
-    ) {
+    if (!this.client.canSend(input.phoneNumberId)) {
       return;
     }
 
