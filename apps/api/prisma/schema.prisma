@@ -528,6 +528,8 @@ model Payment {
   launchUrl       String?              @map("launch_url") @db.VarChar(2048)
   /// Modem Pay's checkout page for the sent charge; the customer finishes paying there.
   checkoutUrl     String?              @map("checkout_url") @db.VarChar(2048)
+  /// Modem Pay's lookup key for the sent charge (GET /v1/payments/verify).
+  intentSecret    String?              @map("intent_secret") @db.VarChar(255)
   amountCents     Int                  @map("amount_cents")
   currency        String               @db.VarChar(3)
   status          PaymentSessionStatus @default(PENDING)

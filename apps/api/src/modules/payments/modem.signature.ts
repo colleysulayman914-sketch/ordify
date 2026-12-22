@@ -1,4 +1,12 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+
+/**
+ * Per-payment callbacks (callback_url) are signed with sha256(secret key) as
+ * lowercase hex, instead of the account webhook secret.
+ */
+export function callbackSigningKey(secretKey: string): string {
+  return createHash('sha256').update(secretKey).digest('hex');
+}
 
 /** HMAC-SHA512 hex of the raw body, compared with `x-modem-signature`. */
 export function verifyModemSignature(

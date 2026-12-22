@@ -124,7 +124,7 @@ describe('PaymentsService charge safety', () => {
     expect(sent.checkoutUrl).toBe(link);
 
     // Once paid (or back to idle after a failure) the link is no longer offered.
-    prisma.payment.findUnique.mockResolvedValueOnce({
+    prisma.payment.findUnique.mockResolvedValue({
       ...idle,
       status: PaymentSessionStatus.PAID,
       chargeState: ChargeAttempt.CHARGED,
