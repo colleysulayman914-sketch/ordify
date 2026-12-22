@@ -431,7 +431,13 @@ describe('Bookings and staff inbox (e2e)', () => {
       await expect(
         app
           .get(BookingsService)
-          .availability(businessId, dye.body.id as string, date, new Date(), true),
+          .availability(
+            businessId,
+            dye.body.id as string,
+            date,
+            new Date(),
+            true,
+          ),
       ).rejects.toThrow('only available at the shop');
     });
   });

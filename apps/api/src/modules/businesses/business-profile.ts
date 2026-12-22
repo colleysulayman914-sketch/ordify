@@ -131,7 +131,10 @@ export function profilePromptLines(business: Partial<ProfileFields>): string[] {
   add('Location', business.address);
   add('Landmark', business.landmark);
   add('Delivery and pickup', business.deliveryInfo);
-  if (business.acceptedPayments !== undefined && business.acceptedPayments.length > 0) {
+  if (
+    business.acceptedPayments !== undefined &&
+    business.acceptedPayments.length > 0
+  ) {
     lines.push(
       `Payment options: ${business.acceptedPayments.map((p) => ACCEPTED_PAYMENT_LABELS[p]).join(', ')}`,
     );

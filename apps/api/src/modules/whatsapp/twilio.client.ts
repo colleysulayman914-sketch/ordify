@@ -69,7 +69,11 @@ export class TwilioWhatsAppClient {
     };
     if (!response.ok || payload.sid === undefined) {
       this.logger.error(
-        { status: response.status, code: payload.code, message: payload.message },
+        {
+          status: response.status,
+          code: payload.code,
+          message: payload.message,
+        },
         'Twilio WhatsApp send failed',
       );
       throw new ServiceUnavailableException(

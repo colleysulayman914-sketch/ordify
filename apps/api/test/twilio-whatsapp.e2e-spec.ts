@@ -144,7 +144,12 @@ describe('WhatsApp through the Twilio sandbox (e2e)', () => {
     expect(on.body).toMatchObject({
       status: 'CONNECTED',
       phoneNumberId: `twilio:${sandbox}`,
-      sandbox: { available: true, inUse: true, provider: 'twilio', number: sandbox },
+      sandbox: {
+        available: true,
+        inUse: true,
+        provider: 'twilio',
+        number: sandbox,
+      },
     });
   });
 

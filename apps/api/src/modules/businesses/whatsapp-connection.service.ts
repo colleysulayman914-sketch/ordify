@@ -283,7 +283,8 @@ export class WhatsAppConnectionService {
       sandbox: {
         available: this.sandboxNumberId() !== null,
         inUse,
-        provider: id === null ? null : isVonageNumberId(id) ? 'vonage' : 'twilio',
+        provider:
+          id === null ? null : isVonageNumberId(id) ? 'vonage' : 'twilio',
         number: id === null ? null : id.slice(id.indexOf(':') + 1),
       },
     };
@@ -333,9 +334,7 @@ function displayNameFor(business: Business): string {
   return business.whatsappDisplayName ?? business.name;
 }
 
-function baseView(
-  business: Business,
-): Omit<WhatsAppConnectionView, 'sandbox'> {
+function baseView(business: Business): Omit<WhatsAppConnectionView, 'sandbox'> {
   return {
     countryCode: business.whatsappCountryCode,
     phoneNumber: business.whatsappPhoneNumber,

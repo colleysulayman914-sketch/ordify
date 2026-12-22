@@ -64,7 +64,9 @@ describe('business profile', () => {
         AcceptedPayment.CASH_ON_DELIVERY,
       ],
       languages: [ShopLanguage.ENGLISH, ShopLanguage.WOLOF],
-      faqs: [{ question: 'Do you sell wholesale?', answer: 'Yes, from 10 bags.' }],
+      faqs: [
+        { question: 'Do you sell wholesale?', answer: 'Yes, from 10 bags.' },
+      ],
     }).join('\n');
 
     expect(text).toContain('Location: Kairaba Avenue, Serrekunda');

@@ -36,7 +36,12 @@ describe('Twilio helpers', () => {
     };
     const signature = sign('secret-token', url, params);
     expect(
-      verifyTwilioSignature({ authToken: 'secret-token', url, params, signature }),
+      verifyTwilioSignature({
+        authToken: 'secret-token',
+        url,
+        params,
+        signature,
+      }),
     ).toBe(true);
     expect(
       verifyTwilioSignature({

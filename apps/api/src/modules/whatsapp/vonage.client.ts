@@ -76,7 +76,11 @@ export class VonageWhatsAppClient {
     };
     if (!response.ok || payload.message_uuid === undefined) {
       this.logger.error(
-        { status: response.status, title: payload.title, detail: payload.detail },
+        {
+          status: response.status,
+          title: payload.title,
+          detail: payload.detail,
+        },
         'Vonage WhatsApp send failed',
       );
       throw new ServiceUnavailableException(

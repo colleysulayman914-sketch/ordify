@@ -198,7 +198,8 @@ export class CommerceToolsService {
             atHome: { type: 'boolean' },
             area: {
               type: 'string',
-              description: 'Home visit area, exactly as listed in homeService.areas.',
+              description:
+                'Home visit area, exactly as listed in homeService.areas.',
             },
             address: {
               type: 'string',
@@ -612,7 +613,8 @@ function summarizeBooking(booking: {
   homeFeeCents?: number;
   service: { name: string };
 }) {
-  const homeFeeCents = booking.atHome === true ? (booking.homeFeeCents ?? 0) : 0;
+  const homeFeeCents =
+    booking.atHome === true ? (booking.homeFeeCents ?? 0) : 0;
   return {
     bookingId: booking.id,
     service: booking.service.name,
