@@ -613,7 +613,7 @@ export class PaymentsService {
       await this.notifyCustomer({
         business: payment.order.business,
         customerPhone: payment.order.customer.phone,
-        body: `Payment received ✅ Order ${payment.orderId} is confirmed. Thanks for shopping with us!`,
+        body: `Payment received. Your order ${payment.orderId} is confirmed. Thank you for shopping with us.`,
       });
     }
   }

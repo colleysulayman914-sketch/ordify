@@ -65,4 +65,4 @@ export const COMMERCE_TOOL_NAMES = [
 export type CommerceToolName = (typeof COMMERCE_TOOL_NAMES)[number];
 
 export const PROVIDER_UNAVAILABLE_REPLY =
-  'Hmm, I am having a little trouble right now 😅 Please try again in a bit, or say human if you want someone from the team.';
+  'Sorry, I am having trouble replying right now. Please try again in a few minutes, or type "human" to talk to someone from the shop.';
