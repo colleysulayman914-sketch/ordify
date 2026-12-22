@@ -105,6 +105,8 @@ export type BookingRow = {
   homeFeeCents: number;
   /** Google Maps link to the customer's shared location, for home visits. */
   mapUrl: string | null;
+  /** Who ended it, when cancelled. */
+  cancelReason?: 'CUSTOMER' | 'SHOP' | 'UNPAID' | null;
   service: { id: string; name: string };
   customer: { id: string; name: string | null; phone: string };
 };

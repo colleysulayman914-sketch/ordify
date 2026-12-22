@@ -142,7 +142,15 @@ export default async function BookingsPage({ params }: PageProps) {
                             ) : null}
                           </span>
                           {booking.status === 'CANCELLED' ? (
-                            <span className="admin-muted">Cancelled</span>
+                            <span className="admin-muted">
+                              {booking.cancelReason === 'CUSTOMER'
+                                ? 'Cancelled by customer'
+                                : booking.cancelReason === 'UNPAID'
+                                  ? 'Not paid in time'
+                                  : booking.cancelReason === 'SHOP'
+                                    ? 'Cancelled by you'
+                                    : 'Cancelled'}
+                            </span>
                           ) : (
                             <form
                               action={cancelBooking.bind(

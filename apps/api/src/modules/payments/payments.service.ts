@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { ConflictError } from '../../common/errors';
 import {
+  BookingCancelReason,
   BookingStatus,
   ChargeAttempt,
   MessageDirection,
@@ -1204,7 +1205,11 @@ export class PaymentsService {
         released = true;
         await tx.booking.updateMany({
           where: { id: booking.id, status: BookingStatus.PENDING_PAYMENT },
-          data: { status: BookingStatus.CANCELLED },
+          data: {
+            status: BookingStatus.CANCELLED,
+            cancelReason: BookingCancelReason.UNPAID,
+            cancelledAt: new Date(),
+          },
         });
       });
       if (released && nextStatus === PaymentSessionStatus.EXPIRED) {

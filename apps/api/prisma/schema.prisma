@@ -2,10 +2,10 @@
 // No `url` in datasource — Prisma 7: CLI url in prisma7.config.ts, runtime via adapter.
 
 generator client {
-  provider     = "prisma-client"
-  output       = "../src/generated/prisma"
-  runtime      = "nodejs"
-  moduleFormat = "cjs"
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  runtime             = "nodejs"
+  moduleFormat        = "cjs"
   // Explicit, so the output doesn't depend on whether tsconfig.json is
   // present when `prisma generate` runs (e.g. early in a Docker build).
   importFileExtension = "js"
@@ -23,7 +23,9 @@ enum BusinessRole {
   @@map("business_role")
 }
 
-/** Platform-wide role (SaaS operator), separate from per-business membership. */
+/**
+ * Platform-wide role (SaaS operator), separate from per-business membership.
+ */
 enum PlatformRole {
   USER
   SUPER_ADMIN
@@ -67,7 +69,9 @@ enum PaymentProvider {
   @@map("payment_provider")
 }
 
-/** One direct-charge attempt. UNKNOWN means the Modem call may have been sent. */
+/**
+ * One direct-charge attempt. UNKNOWN means the Modem call may have been sent.
+ */
 enum ChargeAttempt {
   IDLE
   SUBMITTING
@@ -77,7 +81,9 @@ enum ChargeAttempt {
   @@map("charge_attempt")
 }
 
-/** Provider-session lifecycle (separate from Order.paymentStatus). */
+/**
+ * Provider-session lifecycle (separate from Order.paymentStatus).
+ */
 enum PaymentSessionStatus {
   PENDING
   PAID
@@ -215,59 +221,59 @@ model User {
 }
 
 model Business {
-  id                    String   @id @db.Uuid
-  name                  String   @db.VarChar(255)
-  slug                  String   @unique @db.VarChar(255)
-  category              BusinessCategory @default(OTHER)
+  id                       String                   @id @db.Uuid
+  name                     String                   @db.VarChar(255)
+  slug                     String                   @unique @db.VarChar(255)
+  category                 BusinessCategory         @default(OTHER)
   /// How many customers a service business can serve at the same time (chairs, beds...).
-  bookingCapacity       Int      @default(1) @map("booking_capacity")
+  bookingCapacity          Int                      @default(1) @map("booking_capacity")
   /// Bookings are only confirmed once paid in full (held until then).
-  bookingRequiresPayment Boolean @default(true) @map("booking_requires_payment")
+  bookingRequiresPayment   Boolean                  @default(true) @map("booking_requires_payment")
   /// Service businesses that also visit customers at home (barbers, braiders...).
-  homeServiceEnabled    Boolean  @default(false) @map("home_service_enabled")
+  homeServiceEnabled       Boolean                  @default(false) @map("home_service_enabled")
   /// Time blocked before and after a home visit for travelling.
-  homeServiceTravelMinutes Int   @default(30) @map("home_service_travel_minutes")
+  homeServiceTravelMinutes Int                      @default(30) @map("home_service_travel_minutes")
   /// Areas the shop travels to and its fee for each: [{ "area": "...", "feeCents": 10000 }].
-  homeServiceAreas      Json     @default("[]") @map("home_service_areas")
-  whatsappPhoneNumberId String?  @unique @map("whatsapp_phone_number_id") @db.VarChar(64)
+  homeServiceAreas         Json                     @default("[]") @map("home_service_areas")
+  whatsappPhoneNumberId    String?                  @unique @map("whatsapp_phone_number_id") @db.VarChar(64)
   /// Digits only, e.g. "220".
-  whatsappCountryCode   String?  @map("whatsapp_country_code") @db.VarChar(4)
+  whatsappCountryCode      String?                  @map("whatsapp_country_code") @db.VarChar(4)
   /// Full number as digits including the country code, e.g. "2207654321".
-  whatsappPhoneNumber   String?  @unique @map("whatsapp_phone_number") @db.VarChar(20)
-  whatsappStatus        WhatsAppConnectionStatus @default(NOT_STARTED) @map("whatsapp_status")
-  whatsappDisplayName   String?  @map("whatsapp_display_name") @db.VarChar(255)
-  whatsappConnectedAt   DateTime? @map("whatsapp_connected_at") @db.Timestamptz(6)
+  whatsappPhoneNumber      String?                  @unique @map("whatsapp_phone_number") @db.VarChar(20)
+  whatsappStatus           WhatsAppConnectionStatus @default(NOT_STARTED) @map("whatsapp_status")
+  whatsappDisplayName      String?                  @map("whatsapp_display_name") @db.VarChar(255)
+  whatsappConnectedAt      DateTime?                @map("whatsapp_connected_at") @db.Timestamptz(6)
 
   // Shop profile, written by the owner and given to the AI assistant.
-  description       String?           @db.VarChar(500)
+  description      String?           @db.VarChar(500)
   /// Area and street, e.g. "Kairaba Avenue, Serrekunda".
-  address           String?           @db.VarChar(255)
+  address          String?           @db.VarChar(255)
   /// Something customers recognise, e.g. "opposite the Total petrol station".
-  landmark          String?           @db.VarChar(255)
+  landmark         String?           @db.VarChar(255)
   /// Delivery areas, fees and pickup, in the owner's words.
-  deliveryInfo      String?           @map("delivery_info") @db.VarChar(1000)
-  acceptedPayments  AcceptedPayment[] @default([]) @map("accepted_payments")
+  deliveryInfo     String?           @map("delivery_info") @db.VarChar(1000)
+  acceptedPayments AcceptedPayment[] @default([]) @map("accepted_payments")
   /// Returns, refunds, exchanges or booking deposits, in the owner's words.
-  policies          String?           @db.VarChar(1000)
-  languages         ShopLanguage[]    @default([])
+  policies         String?           @db.VarChar(1000)
+  languages        ShopLanguage[]    @default([])
   /// Owner-written questions and answers: [{ "question": "...", "answer": "..." }].
-  faqs              Json              @default("[]")
+  faqs             Json              @default("[]")
 
-  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  members       BusinessMember[]
-  categories    Category[]
-  products      Product[]
-  carts         Cart[]
-  orders        Order[]
-  payments      Payment[]
-  conversations Conversation[]
-  subscription  BusinessSubscription?
+  members           BusinessMember[]
+  categories        Category[]
+  products          Product[]
+  carts             Cart[]
+  orders            Order[]
+  payments          Payment[]
+  conversations     Conversation[]
+  subscription      BusinessSubscription?
   priceNegotiations PriceNegotiation[]
-  services      Service[]
-  openingHours  OpeningHours[]
-  bookings      Booking[]
+  services          Service[]
+  openingHours      OpeningHours[]
+  bookings          Booking[]
 
   @@map("businesses")
 }
@@ -303,29 +309,29 @@ model Category {
 }
 
 model Product {
-  id          String   @id @db.Uuid
-  businessId  String   @map("business_id") @db.Uuid
-  categoryId  String?  @map("category_id") @db.Uuid
-  name        String   @db.VarChar(255)
-  description String?  @db.Text
-  sku         String?  @db.VarChar(64)
+  id            String   @id @db.Uuid
+  businessId    String   @map("business_id") @db.Uuid
+  categoryId    String?  @map("category_id") @db.Uuid
+  name          String   @db.VarChar(255)
+  description   String?  @db.Text
+  sku           String?  @db.VarChar(64)
   /// First price: what the product is listed at.
-  priceCents  Int      @map("price_cents")
+  priceCents    Int      @map("price_cents")
   /// Last price: the lowest the shop accepts when bargaining. Null = fixed price.
   /// Never shown to customers.
-  minPriceCents Int?   @map("min_price_cents")
-  currency    String   @default("GMD") @db.VarChar(3)
-  imageUrl    String?  @map("image_url") @db.VarChar(2048)
-  active      Boolean  @default(true)
-  minStock    Int      @default(0) @map("min_stock")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  minPriceCents Int?     @map("min_price_cents")
+  currency      String   @default("GMD") @db.VarChar(3)
+  imageUrl      String?  @map("image_url") @db.VarChar(2048)
+  active        Boolean  @default(true)
+  minStock      Int      @default(0) @map("min_stock")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  business  Business   @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  category  Category?  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  inventory Inventory?
-  cartItems CartItem[]
-  orderItems OrderItem[]
+  business          Business           @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  category          Category?          @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  inventory         Inventory?
+  cartItems         CartItem[]
+  orderItems        OrderItem[]
   priceNegotiations PriceNegotiation[]
 
   @@unique([businessId, sku], map: "products_business_sku_key")
@@ -349,15 +355,15 @@ model Inventory {
 }
 
 model InventoryTransaction {
-  id          String           @id @db.Uuid
-  inventoryId String           @map("inventory_id") @db.Uuid
-  type        InventoryTxnType
-  delta       Int
-  availableAfter Int           @map("available_after")
-  reservedAfter  Int           @map("reserved_after")
-  soldAfter      Int           @map("sold_after")
-  note        String?          @db.VarChar(512)
-  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  id             String           @id @db.Uuid
+  inventoryId    String           @map("inventory_id") @db.Uuid
+  type           InventoryTxnType
+  delta          Int
+  availableAfter Int              @map("available_after")
+  reservedAfter  Int              @map("reserved_after")
+  soldAfter      Int              @map("sold_after")
+  note           String?          @db.VarChar(512)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
 
   inventory Inventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
 
@@ -373,11 +379,11 @@ model Customer {
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  carts         Cart[]
-  orders        Order[]
-  conversations Conversation[]
+  carts             Cart[]
+  orders            Order[]
+  conversations     Conversation[]
   priceNegotiations PriceNegotiation[]
-  bookings      Booking[]
+  bookings          Booking[]
 
   @@map("customers")
 }
@@ -410,18 +416,18 @@ model PriceNegotiation {
 }
 
 model Conversation {
-  id         String             @id @db.Uuid
-  businessId String             @map("business_id") @db.Uuid
-  customerId String             @map("customer_id") @db.Uuid
-  status     ConversationStatus @default(ACTIVE)
+  id                    String             @id @db.Uuid
+  businessId            String             @map("business_id") @db.Uuid
+  customerId            String             @map("customer_id") @db.Uuid
+  status                ConversationStatus @default(ACTIVE)
   /// What the customer asked this shop to call them; the assistant uses it
   /// in later chats. Per shop, unlike the WhatsApp profile name on Customer.
-  customerPreferredName String? @map("customer_preferred_name") @db.VarChar(80)
-  createdAt  DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt  DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  customerPreferredName String?            @map("customer_preferred_name") @db.VarChar(80)
+  createdAt             DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  business Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  customer Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
   messages Message[]
 
   @@unique([businessId, customerId], map: "conversations_business_customer_key")
@@ -452,8 +458,8 @@ model Cart {
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  business Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  customer Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  business Business   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  customer Customer   @relation(fields: [customerId], references: [id], onDelete: Cascade)
   items    CartItem[]
 
   @@unique([businessId, customerId], map: "carts_business_customer_key")
@@ -476,19 +482,19 @@ model CartItem {
 }
 
 model Order {
-  id             String        @id @db.Uuid
-  businessId     String        @map("business_id") @db.Uuid
-  customerId     String        @map("customer_id") @db.Uuid
-  status         OrderStatus   @default(PENDING)
-  paymentStatus  PaymentStatus @default(UNPAID) @map("payment_status")
-  subtotalCents  Int           @map("subtotal_cents")
-  deliveryCents  Int           @default(0) @map("delivery_cents")
-  totalCents     Int           @map("total_cents")
-  currency       String        @default("GMD") @db.VarChar(3)
-  deliveryAddress String?      @map("delivery_address") @db.Text
-  idempotencyKey String        @map("idempotency_key") @db.VarChar(255)
-  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id              String        @id @db.Uuid
+  businessId      String        @map("business_id") @db.Uuid
+  customerId      String        @map("customer_id") @db.Uuid
+  status          OrderStatus   @default(PENDING)
+  paymentStatus   PaymentStatus @default(UNPAID) @map("payment_status")
+  subtotalCents   Int           @map("subtotal_cents")
+  deliveryCents   Int           @default(0) @map("delivery_cents")
+  totalCents      Int           @map("total_cents")
+  currency        String        @default("GMD") @db.VarChar(3)
+  deliveryAddress String?       @map("delivery_address") @db.Text
+  idempotencyKey  String        @map("idempotency_key") @db.VarChar(255)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   business Business    @relation(fields: [businessId], references: [id], onDelete: Restrict)
   customer Customer    @relation(fields: [customerId], references: [id], onDelete: Restrict)
@@ -501,13 +507,13 @@ model Order {
 }
 
 model OrderItem {
-  id         String @id @db.Uuid
-  orderId    String @map("order_id") @db.Uuid
-  productId  String @map("product_id") @db.Uuid
-  productName String @map("product_name") @db.VarChar(255)
-  quantity   Int
-  unitPriceCents Int @map("unit_price_cents")
-  lineTotalCents Int @map("line_total_cents")
+  id             String @id @db.Uuid
+  orderId        String @map("order_id") @db.Uuid
+  productId      String @map("product_id") @db.Uuid
+  productName    String @map("product_name") @db.VarChar(255)
+  quantity       Int
+  unitPriceCents Int    @map("unit_price_cents")
+  lineTotalCents Int    @map("line_total_cents")
 
   order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
@@ -598,6 +604,16 @@ enum BookingStatus {
   @@map("booking_status")
 }
 
+/// Who ended a booking; customer cancellations and unpaid holds count towards
+/// the limit on new bookings.
+enum BookingCancelReason {
+  CUSTOMER
+  SHOP
+  UNPAID
+
+  @@map("booking_cancel_reason")
+}
+
 /// Something a service business sells by time, e.g. a haircut (30 min, D300).
 model Service {
   id              String   @id @db.Uuid
@@ -650,21 +666,23 @@ model Booking {
   note       String?       @db.VarChar(500)
 
   // Home visits. priceCents stays the service price; the fee is extra.
-  atHome        Boolean @default(false) @map("at_home")
-  homeArea      String? @map("home_area") @db.VarChar(100)
+  atHome        Boolean              @default(false) @map("at_home")
+  homeArea      String?              @map("home_area") @db.VarChar(100)
   /// Address, directions or landmark in the customer's words.
-  homeAddress   String? @map("home_address") @db.VarChar(500)
-  homeLatitude  Float?  @map("home_latitude")
-  homeLongitude Float?  @map("home_longitude")
+  homeAddress   String?              @map("home_address") @db.VarChar(500)
+  homeLatitude  Float?               @map("home_latitude")
+  homeLongitude Float?               @map("home_longitude")
   /// A shared map link Ordify couldn't read coordinates from (e.g. a short link).
-  homeMapUrl    String? @map("home_map_url") @db.VarChar(500)
-  homeFeeCents  Int     @default(0) @map("home_fee_cents")
+  homeMapUrl    String?              @map("home_map_url") @db.VarChar(500)
+  homeFeeCents  Int                  @default(0) @map("home_fee_cents")
   /// Travel time blocked before and after the visit, copied from the shop.
-  travelMinutes Int     @default(0) @map("travel_minutes")
+  travelMinutes Int                  @default(0) @map("travel_minutes")
   /// When the full payment arrived, for shops that require it.
-  paidAt        DateTime? @map("paid_at") @db.Timestamptz(6)
-  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt  DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  paidAt        DateTime?            @map("paid_at") @db.Timestamptz(6)
+  cancelReason  BookingCancelReason? @map("cancel_reason")
+  cancelledAt   DateTime?            @map("cancelled_at") @db.Timestamptz(6)
+  createdAt     DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
   service  Service  @relation(fields: [serviceId], references: [id], onDelete: Restrict)
@@ -673,5 +691,6 @@ model Booking {
 
   @@index([businessId, startsAt], map: "bookings_business_starts_idx")
   @@index([customerId, startsAt], map: "bookings_customer_starts_idx")
+  @@index([businessId, customerId, cancelledAt], map: "bookings_customer_cancelled_idx")
   @@map("bookings")
 }

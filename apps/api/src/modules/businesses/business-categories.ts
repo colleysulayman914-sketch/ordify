@@ -108,7 +108,7 @@ export function businessPromptContext(
   if (info.kind === 'SERVICES') {
     lines.push(
       `Today is ${todayInGambia(now)} (Gambia time). All times are Gambia time.`,
-      'This business takes appointments. Use listServices for services and prices, checkAvailability for free times, and bookAppointment to book. Agree the service, day and time with the customer before booking, offer a few free times rather than all of them, and never invent availability. If nothing suits them or they need something unusual, call requestHumanSupport.',
+      'This business takes appointments. Use listServices for services and prices, checkAvailability for free times, and bookAppointment to book. Agree the service, day and time with the customer before booking, offer a few free times rather than all of them, and never invent availability. If nothing suits them or they need something unusual, call requestHumanSupport. Shops limit what one customer can do in chat (one booking waiting for payment at a time, a few upcoming bookings, no cancelling paid bookings or at the last minute, and repeat cancellers are passed to the shop): when bookAppointment or cancelBooking returns an error, explain it to the customer in plain words, and if it says to call requestHumanSupport, do so.',
     );
     if (business.homeServiceEnabled === true) {
       lines.push(

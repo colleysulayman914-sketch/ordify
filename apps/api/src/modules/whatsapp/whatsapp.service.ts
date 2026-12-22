@@ -47,6 +47,29 @@ type InboundMessage = NonNullable<
   >['messages']
 >[number];
 
+/**
+ * Messages one customer may send a shop before the assistant pauses. Checked
+ * in order; each window gets one polite notice, then silence until it passes.
+ */
+const MESSAGE_LIMITS = [
+  {
+    key: 'burst',
+    max: 12,
+    windowMs: 5 * 60 * 1000,
+    notice:
+      'You are sending messages faster than we can reply. Please wait a few minutes, then send your question again.',
+  },
+  {
+    key: 'daily',
+    max: 150,
+    windowMs: 24 * 60 * 60 * 1000,
+    notice:
+      'We have received a lot of messages from you today, so automatic replies are paused until tomorrow. Someone from the shop can still reply to you here.',
+  },
+] as const;
+
+type MessageLimit = (typeof MESSAGE_LIMITS)[number];
+
 @Injectable()
 export class WhatsAppService {
   private readonly logger = new Logger(WhatsAppService.name);
@@ -463,6 +486,20 @@ export class WhatsAppService {
       return;
     }
 
+    // One customer sending a flood of messages would run up AI costs and
+    // drown out everyone else: past the limit, pause replies for a while.
+    const limit = await this.messageLimitReached(conversation.id);
+    if (limit !== null) {
+      await this.sendMessageLimitNotice({
+        phoneNumberId: input.phoneNumberId,
+        to: phone,
+        conversationId: conversation.id,
+        inboundMessageId: created.id,
+        limit,
+      });
+      return;
+    }
+
     const job: WhatsAppReplyJobData = {
       conversationId: conversation.id,
       inboundMessageId: created.id,
@@ -479,6 +516,76 @@ export class WhatsAppService {
     }
 
     await this.queue.add(WHATSAPP_REPLY_JOB, job);
+  }
+
+  /** Which limit this conversation is over, if any (counts the new message). */
+  private async messageLimitReached(
+    conversationId: string,
+    now = new Date(),
+  ): Promise<MessageLimit | null> {
+    for (const limit of MESSAGE_LIMITS) {
+      const count = await this.prisma.message.count({
+        where: {
+          conversationId,
+          direction: MessageDirection.INBOUND,
+          createdAt: { gte: new Date(now.getTime() - limit.windowMs) },
+        },
+      });
+      if (count > limit.max) return limit;
+    }
+    return null;
+  }
+
+  /** Tell the customer once per window; after that, stay quiet. */
+  private async sendMessageLimitNotice(input: {
+    phoneNumberId: string;
+    to: string;
+    conversationId: string;
+    inboundMessageId: string;
+    limit: MessageLimit;
+  }): Promise<void> {
+    const alreadyTold = await this.prisma.message.findFirst({
+      where: {
+        conversationId: input.conversationId,
+        direction: MessageDirection.OUTBOUND,
+        createdAt: { gte: new Date(Date.now() - input.limit.windowMs) },
+        body: input.limit.notice,
+      },
+      select: { id: true },
+    });
+    this.logger.warn(
+      { conversationId: input.conversationId, limit: input.limit.key },
+      'Customer is over the message limit; AI replies paused',
+    );
+    if (alreadyTold !== null || !this.client.canSend(input.phoneNumberId)) {
+      return;
+    }
+    try {
+      const sent = await this.client.sendText({
+        phoneNumberId: input.phoneNumberId,
+        to: input.to,
+        body: input.limit.notice,
+      });
+      await this.prisma.message.create({
+        data: {
+          id: newId(),
+          conversationId: input.conversationId,
+          direction: MessageDirection.OUTBOUND,
+          waMessageId: sent.waMessageId,
+          type: MessageType.TEXT,
+          body: input.limit.notice,
+          rawPayload: {
+            messageLimit: input.limit.key,
+            inboundMessageId: input.inboundMessageId,
+          },
+        },
+      });
+    } catch (error) {
+      this.logger.warn(
+        { err: error instanceof Error ? error.message : String(error) },
+        'Failed to send the message-limit notice',
+      );
+    }
   }
 
   private async sendShopUnavailableReply(input: {
