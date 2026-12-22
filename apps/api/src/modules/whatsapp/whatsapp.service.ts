@@ -141,7 +141,9 @@ export class WhatsAppService {
   }): Promise<void> {
     const authToken = this.config.TWILIO_AUTH_TOKEN;
     if (authToken === undefined || authToken.length === 0) {
-      throw new ServiceUnavailableException('TWILIO_AUTH_TOKEN is not configured.');
+      throw new ServiceUnavailableException(
+        'TWILIO_AUTH_TOKEN is not configured.',
+      );
     }
     if (
       !verifyTwilioSignature({

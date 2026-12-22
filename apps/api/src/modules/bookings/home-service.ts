@@ -36,7 +36,10 @@ export function parseHomeAreas(
 }
 
 const normalize = (value: string) =>
-  value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
 
 /** The configured area matching what the customer or AI said, if any. */
 export function findHomeArea(
@@ -66,7 +69,10 @@ const COORDINATE_PATTERNS = [
   // .../place/...!3d13.4549!4d-16.6789 (the pin itself; prefer over the view)
   new RegExp(String.raw`!3d${NUMBER}!4d${NUMBER}`),
   // ?q=13.45,-16.67  &query=  &ll=  &daddr=  (comma may be encoded)
-  new RegExp(String.raw`[?&](?:q|query|ll|daddr|destination)=(?:loc:)?${NUMBER}(?:,|%2C)\+?(?:%20)?${NUMBER}`, 'i'),
+  new RegExp(
+    String.raw`[?&](?:q|query|ll|daddr|destination)=(?:loc:)?${NUMBER}(?:,|%2C)\+?(?:%20)?${NUMBER}`,
+    'i',
+  ),
   // /maps/@13.45,-16.67,17z  or /search/13.45,+-16.67
   new RegExp(String.raw`[@/]${NUMBER},\+?${NUMBER}`),
 ];

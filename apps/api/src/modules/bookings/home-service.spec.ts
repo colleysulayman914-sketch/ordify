@@ -36,11 +36,14 @@ describe('home service areas', () => {
 describe('shared locations', () => {
   it('reads coordinates from long Google Maps links', () => {
     expect(
-      parseMapLink('here https://www.google.com/maps?q=13.4549,-16.6789 thanks'),
+      parseMapLink(
+        'here https://www.google.com/maps?q=13.4549,-16.6789 thanks',
+      ),
     ).toEqual({ latitude: 13.4549, longitude: -16.6789 });
-    expect(
-      parseMapLink('https://maps.google.com/?q=13.45%2C-16.67'),
-    ).toEqual({ latitude: 13.45, longitude: -16.67 });
+    expect(parseMapLink('https://maps.google.com/?q=13.45%2C-16.67')).toEqual({
+      latitude: 13.45,
+      longitude: -16.67,
+    });
     expect(
       parseMapLink('https://www.google.com/maps/@13.4401,-16.7012,17z'),
     ).toEqual({ latitude: 13.4401, longitude: -16.7012 });
@@ -52,9 +55,11 @@ describe('shared locations', () => {
   });
 
   it('keeps short links it cannot read', () => {
-    expect(parseMapLink('my house https://maps.app.goo.gl/AbC123xyz.')).toEqual({
-      mapUrl: 'https://maps.app.goo.gl/AbC123xyz',
-    });
+    expect(parseMapLink('my house https://maps.app.goo.gl/AbC123xyz.')).toEqual(
+      {
+        mapUrl: 'https://maps.app.goo.gl/AbC123xyz',
+      },
+    );
   });
 
   it('ignores messages without a map link', () => {

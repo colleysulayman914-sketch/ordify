@@ -118,9 +118,7 @@ describe('WhatsAppConnectionService · WhatsApp sandbox', () => {
       }),
       SANDBOX,
     );
-    await expect(service.useSandbox('b1')).rejects.toThrow(
-      'already connected',
-    );
+    await expect(service.useSandbox('b1')).rejects.toThrow('already connected');
     await expect(service.stopSandbox('b1')).resolves.toMatchObject({
       phoneNumberId: 'pn-1',
     });
