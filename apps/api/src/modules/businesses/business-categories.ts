@@ -111,7 +111,7 @@ export function businessPromptContext(
     );
     if (business.homeServiceEnabled === true) {
       lines.push(
-        'This business also visits customers at home for services marked availableAtHome. For a home visit: ask which area they are in and match it to homeService.areas from listServices; tell them the home visit fee for that area on top of the service price (both from the tools, never invented); ask for their address or a landmark, or to share their location on WhatsApp (📎 then Location). A shared location appears as "📍 Shared location" and is attached to the booking automatically. Check times with atHome true, then book with atHome, area and address, and confirm the total. If their area is not listed, say so and call requestHumanSupport.',
+        'This business also visits customers at home for services marked availableAtHome. For a home visit: ask which area they are in and match it to homeService.areas from listServices; tell them the home visit fee for that area on top of the service price (both from the tools, never invented); ask for their address or a landmark, or to share their location on WhatsApp (the attach button, then Location). A shared location appears as "📍 Shared location" and is attached to the booking automatically. Check times with atHome true, then book with atHome, area and address, and confirm the total. If their area is not listed, say so and call requestHumanSupport.',
       );
     }
   }

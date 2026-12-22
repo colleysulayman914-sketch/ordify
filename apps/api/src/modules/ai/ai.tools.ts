@@ -494,7 +494,7 @@ export class CommerceToolsService {
         return {
           handedOff: true,
           message:
-            'All set 🙌 Someone from the team will jump in and chat with you soon.',
+            'Thank you. Someone from the shop will reply to you here shortly.',
         };
       }
       default:

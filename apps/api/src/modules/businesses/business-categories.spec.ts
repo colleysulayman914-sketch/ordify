@@ -58,4 +58,19 @@ describe('business categories', () => {
     expect(prompt).toContain('Never give medical advice');
     expect(buildSystemPrompt(null)).not.toContain('on behalf of');
   });
+
+  it('asks for a human, structured, emoji-free voice grounded in the shop', () => {
+    const prompt = buildSystemPrompt({
+      name: 'Lamin Cuts',
+      category: BusinessCategory.BARBER_SALON,
+      homeServiceEnabled: true,
+    });
+    expect(prompt).toContain('Do not use emojis');
+    expect(prompt).toContain('one item per line starting with "- "');
+    expect(prompt).toContain('Only talk about what this shop sells and offers');
+    // The instructions themselves model the style: no emojis in them.
+    // (The 📍 marker names how shared locations arrive, not how to reply.)
+    const withoutLocationMarker = prompt.replaceAll('📍', '');
+    expect(withoutLocationMarker).not.toMatch(/\p{Extended_Pictographic}/u);
+  });
 });

@@ -445,7 +445,7 @@ export class BookingsService {
         await this.whatsapp.sendText({
           phoneNumberId: booking.business.whatsappPhoneNumberId,
           to: booking.customer.phone,
-          body: `Sorry 🙏 ${booking.business.name} had to cancel your ${booking.service.name} booking on ${when}. Message us here to pick another time.`,
+          body: `Sorry, ${booking.business.name} had to cancel your ${booking.service.name} booking on ${when}. Message us here and we will find you another time.`,
         });
       } catch (error) {
         // Outside WhatsApp's 24-hour window this can fail; the cancel still stands.
