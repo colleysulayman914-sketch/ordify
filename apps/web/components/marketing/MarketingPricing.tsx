@@ -1,14 +1,16 @@
 import Link from 'next/link';
 import { CheckIcon } from '@/components/icons/CheckIcon';
+import { ArrowIcon } from '@/components/marketing/ArrowIcon';
+import { Scribble } from '@/components/marketing/Scribble';
 import { PRICING_PLANS, planPrice } from '@/lib/pricing';
 
 export function MarketingPricing() {
   return (
     <section id="pricing" className="mk-section" aria-labelledby="pricing-title">
       <div className="mk-wrap">
-        <div className="mk-pricing__intro">
-          <h2 id="pricing-title" className="mk-h2">
-            One plan once your trial ends.
+        <div className="mk-pricing__intro" data-reveal>
+          <h2 id="pricing-title" className="mk-h2 mk-h2--center">
+            One plan once your <Scribble>trial ends</Scribble>.
           </h2>
           <p>
             Try everything free for 7 days, then subscribe from your dashboard
@@ -16,14 +18,17 @@ export function MarketingPricing() {
           </p>
         </div>
         <div className="mk-plans">
-          {PRICING_PLANS.map((plan) => {
+          {PRICING_PLANS.map((plan, i) => {
             const price = planPrice(plan);
             // Same money style as the rest of the site: "D999", not "999 GMD".
             const amount = price.label.replace(/^([\d,]+) GMD$/, 'D$1');
+            const featured = plan.featured === true;
             return (
               <article
                 key={plan.tier}
-                className={`mk-plan${plan.featured === true ? ' mk-plan--featured' : ''}`}
+                className={`mk-plan${featured ? ' mk-plan--featured' : ''}`}
+                data-reveal
+                style={{ transitionDelay: `${i * 110}ms` }}
               >
                 <h3 className="mk-plan__name">{plan.name}</h3>
                 <p className="mk-plan__price">
@@ -41,9 +46,10 @@ export function MarketingPricing() {
                 </ul>
                 <Link
                   href="/register"
-                  className={`${plan.featured === true ? 'btn-primary' : 'btn-outline'} btn-block`}
+                  className={`${featured ? 'btn-primary' : 'btn-outline'} btn-pill btn-block`}
                 >
                   {plan.tier === 'STARTER' ? 'Start free trial' : 'Try it free first'}
+                  <ArrowIcon />
                 </Link>
               </article>
             );

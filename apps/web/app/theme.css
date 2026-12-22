@@ -1,0 +1,1156 @@
+/* ─────────────────────────────────────────────────────────────────────────
+   Ordify look: soft rounded panels, regular-weight headlines with tight
+   tracking, pill buttons with a sliding arrow, and calm motion (fade-up on
+   scroll, a hand-drawn underline, a rotating hero phrase).
+   Colours stay Ordify's: ink, paper, Ordify red for primary actions and
+   chat green, plus light tints of those for panels.
+   Loaded last, so it refines globals, marketing, admin and admin-theme.
+   ───────────────────────────────────────────────────────────────────────── */
+
+:root {
+  --tint-chat: var(--chat);
+  --tint-paper: #e8eee9;
+  --tint-red: var(--accent-soft);
+  --tint-sky: #e1eaec;
+
+  --radius-control: 14px;
+  --radius-panel: 20px;
+  --radius-xl: 32px;
+
+  --shadow-soft:
+    0 1px 2px rgba(16, 37, 43, 0.04), 0 14px 36px -16px rgba(16, 37, 43, 0.22);
+  --shadow-lift:
+    0 2px 4px rgba(16, 37, 43, 0.05), 0 24px 48px -20px rgba(16, 37, 43, 0.3);
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+body {
+  letter-spacing: -0.005em;
+}
+
+/* ─── Buttons: pills everywhere, with a sliding arrow when present ─────── */
+
+.btn-primary,
+.btn-outline,
+.btn-secondary,
+.btn-ink {
+  border-radius: 999px;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    transform 0.2s var(--ease-out),
+    box-shadow 0.2s ease;
+}
+
+.btn-ink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.65rem 1.25rem;
+  border: 1px solid transparent;
+  background-color: var(--ink);
+  color: #fff;
+  font-family: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.btn-ink:hover {
+  background-color: var(--ink-soft);
+}
+
+.btn-primary:not(:disabled):hover,
+.btn-ink:hover,
+.btn-outline:not(:disabled):hover {
+  transform: translateY(-1px);
+}
+
+.btn-pill {
+  padding-inline: 1.4rem;
+}
+
+.btn-pill.mk-btn-lg {
+  min-height: 3.5rem;
+  padding-inline: 1.9rem;
+  font-size: 1.0625rem;
+}
+
+.btn-arrow {
+  position: relative;
+  display: inline-block;
+  width: 1.15em;
+  height: 1.15em;
+  overflow: hidden;
+  flex: none;
+}
+
+.btn-arrow svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.35s var(--ease-out);
+}
+
+.btn-arrow svg + svg {
+  transform: translateX(-120%);
+}
+
+a:hover > .btn-arrow svg:first-child,
+button:hover > .btn-arrow svg:first-child {
+  transform: translateX(120%);
+}
+
+a:hover > .btn-arrow svg + svg,
+button:hover > .btn-arrow svg + svg {
+  transform: translateX(0);
+}
+
+/* ─── Motion: fade-up on scroll, drawn underline, rotating phrase ──────── */
+
+.js-reveal [data-reveal] {
+  opacity: 0;
+  transform: translateY(28px);
+  transition:
+    opacity 0.8s var(--ease-out),
+    transform 0.8s var(--ease-out);
+}
+
+.js-reveal [data-reveal][data-revealed='true'] {
+  opacity: 1;
+  transform: none;
+}
+
+.scribble {
+  position: relative;
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.scribble__line {
+  position: absolute;
+  left: -3%;
+  bottom: -0.32em;
+  width: 106%;
+  height: 0.45em;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.scribble__line path {
+  fill: none;
+  stroke: var(--brand-red);
+  stroke-width: 3;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.scribble__line path + path {
+  opacity: 0.55;
+}
+
+/* Drawn in left to right by un-clipping the line. (Stroke dashes don't mix
+   with non-scaling strokes, which keep the line thin at any width.) Hidden
+   only when JavaScript runs the reveal, or straight away for `now`. */
+.js-reveal .scribble__line,
+.scribble[data-now='true'] .scribble__line {
+  clip-path: inset(-50% 100% -50% 0);
+}
+
+.scribble[data-now='true'] .scribble__line {
+  animation: scribble-draw 0.9s 0.5s var(--ease-out) forwards;
+}
+
+.js-reveal [data-revealed='true'] .scribble__line {
+  animation: scribble-draw 0.9s 0.35s var(--ease-out) forwards;
+}
+
+/* Inside the rotating hero phrase: each phrase redraws its line as it
+   slides in (works without the reveal script too). */
+.rotator__word .scribble__line {
+  clip-path: inset(-50% 100% -50% 0);
+}
+
+.rotator__word[data-state='in'] .scribble__line {
+  animation: scribble-draw 0.8s 0.35s var(--ease-out) forwards;
+}
+
+.rotator {
+  /* Room for the underline below the phrase, inside the clipping box. */
+  padding-bottom: 0.4em !important;
+  margin-bottom: -0.4em !important;
+}
+
+@keyframes scribble-draw {
+  to {
+    clip-path: inset(-50% 0 -50% 0);
+  }
+}
+
+.rotator {
+  position: relative;
+  display: inline-grid;
+  overflow: hidden;
+  padding-bottom: 0.12em;
+  margin-bottom: -0.12em;
+  vertical-align: bottom;
+}
+
+.rotator > * {
+  grid-area: 1 / 1;
+}
+
+.rotator__sizer {
+  visibility: hidden;
+}
+
+.rotator__word {
+  transition:
+    transform 0.7s var(--ease-out),
+    opacity 0.5s ease;
+}
+
+.rotator__word[data-state='in'] {
+  transform: translateY(0);
+  opacity: 1;
+}
+
+.rotator__word[data-state='out'] {
+  transform: translateY(-105%);
+  opacity: 0;
+}
+
+.rotator__word[data-state='idle'] {
+  transform: translateY(105%);
+  opacity: 0;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .js-reveal [data-reveal] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .js-reveal .scribble__line,
+  .scribble[data-now='true'] .scribble__line,
+  .rotator__word .scribble__line {
+    clip-path: none;
+    animation: none !important;
+  }
+
+  .rotator__word {
+    transition: none;
+  }
+
+  .btn-arrow svg,
+  .btn-primary,
+  .btn-outline,
+  .btn-ink {
+    transition: none;
+  }
+}
+
+/* ─── Marketing: type scale ─────────────────────────────────────────────── */
+
+.mk {
+  background:
+    radial-gradient(60rem 30rem at 85% -5%, rgba(220, 241, 227, 0.7), transparent 70%),
+    radial-gradient(40rem 24rem at -10% 10%, rgba(253, 236, 234, 0.6), transparent 70%),
+    var(--paper);
+}
+
+.mk-wrap {
+  max-width: 1240px;
+}
+
+.mk-h2 {
+  font-size: clamp(2.1rem, 4.4vw, 3.5rem);
+  font-weight: 500;
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+}
+
+.mk-h2--center {
+  max-width: 20ch;
+  margin-inline: auto;
+  text-align: center;
+}
+
+.mk-h3 {
+  font-size: clamp(1.35rem, 2vw, 1.75rem);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+
+.mk-textlink--light {
+  color: #fff;
+  text-decoration-color: rgba(255, 255, 255, 0.35);
+}
+
+.mk-textlink--light:hover {
+  text-decoration-color: #fff;
+}
+
+.mk-section {
+  padding: 2rem 0;
+}
+
+@media (min-width: 960px) {
+  .mk-section {
+    padding: 3rem 0;
+  }
+}
+
+.mk-section--tight {
+  padding-bottom: 1rem;
+}
+
+/* ─── Navigation: clear at the top, solid with a shadow once scrolled ──── */
+
+.mk-nav {
+  border-bottom: 0;
+  background: transparent;
+  transition:
+    background-color 0.3s ease,
+    box-shadow 0.3s ease;
+}
+
+.mk-nav[data-scrolled='true'] {
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 8px 28px -18px rgba(16, 37, 43, 0.45);
+  backdrop-filter: saturate(1.4) blur(12px);
+}
+
+.mk-nav__row {
+  min-height: 4.75rem;
+}
+
+.mk-nav__links {
+  gap: 2rem;
+  margin-inline: auto;
+}
+
+.mk-nav__actions {
+  gap: 0.75rem;
+  margin-left: 0;
+}
+
+.mk-nav__toggle {
+  border-radius: 999px;
+}
+
+.mk-menu {
+  background: #fff;
+}
+
+/* ─── Hero ──────────────────────────────────────────────────────────────── */
+
+.mk-hero {
+  padding: 2.5rem 0 1.5rem;
+  overflow-x: clip;
+}
+
+.mk-hero__title {
+  max-width: none;
+  /* 9vw on phones keeps "collecting payments" on one line. */
+  font-size: clamp(2rem, 9vw, 4.75rem);
+  font-weight: 500;
+  line-height: 1.02;
+  letter-spacing: -0.045em;
+}
+
+.mk-hero__line {
+  display: block;
+}
+
+.mk-hero__line--accent {
+  color: var(--chat-ink);
+}
+
+.mk-hero__lede {
+  max-width: 32em;
+  margin-top: 1.75rem;
+  font-size: 1.125rem;
+}
+
+.mk-hero__actions {
+  margin-top: 2.25rem;
+}
+
+.mk-hero__visual {
+  position: relative;
+  padding: 2rem 0.5rem;
+}
+
+.mk-hero__stage {
+  max-width: 27rem;
+  margin-inline: auto;
+}
+
+.mk-hero__stage .chat-demo {
+  border-radius: 26px;
+  box-shadow: var(--shadow-lift);
+}
+
+.mk-float {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.75rem 1rem;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: var(--shadow-soft);
+  animation: mk-float 6s ease-in-out infinite alternate;
+}
+
+.mk-float__text {
+  display: grid;
+  line-height: 1.25;
+}
+
+.mk-float strong {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.mk-float small {
+  color: var(--muted-ink);
+  font-size: 0.8125rem;
+}
+
+.mk-float__dot {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: #25a35a;
+  box-shadow: 0 0 0 5px var(--chat);
+}
+
+.mk-float__dot--ink {
+  background: var(--ink);
+  box-shadow: 0 0 0 5px var(--tint-sky);
+}
+
+.mk-float--paid {
+  top: 45%;
+  left: -0.5rem;
+}
+
+.mk-float--booked {
+  right: -0.5rem;
+  bottom: 1rem;
+  animation-delay: -3s;
+}
+
+@keyframes mk-float {
+  from {
+    transform: translateY(-6px) rotate(-1.5deg);
+  }
+  to {
+    transform: translateY(8px) rotate(1deg);
+  }
+}
+
+@media (min-width: 960px) {
+  .mk-hero {
+    padding: 4.5rem 0 2rem;
+  }
+
+  .mk-hero__grid {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  }
+
+  .mk-hero__stage {
+    transform: perspective(1600px) rotateY(-9deg) rotateX(4deg);
+  }
+
+  .mk-float--paid {
+    left: -3rem;
+    top: 38%;
+  }
+
+  .mk-float--booked {
+    right: -1.5rem;
+    bottom: 2.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-float {
+    animation: none;
+  }
+}
+
+/* "Works with" strip: a slow marquee with soft edges. */
+.mk-works {
+  display: grid;
+  gap: 1rem;
+  align-items: center;
+  margin-top: 3rem;
+}
+
+.mk-works__label {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.mk-works__track {
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+}
+
+.mk-works__list {
+  display: flex;
+  width: max-content;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  animation: mk-marquee 30s linear infinite;
+}
+
+.mk-works__list li {
+  padding: 0.65rem 1.3rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.7);
+  color: var(--ink-soft);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+@keyframes mk-marquee {
+  to {
+    transform: translateX(calc(-50% - 0.5rem));
+  }
+}
+
+@media (min-width: 760px) {
+  .mk-works {
+    grid-template-columns: 12rem minmax(0, 1fr);
+    gap: 2rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-works__list {
+    flex-wrap: wrap;
+    width: auto;
+    animation: none;
+  }
+
+  .mk-works__list li[aria-hidden='true'] {
+    display: none;
+  }
+}
+
+/* ─── Dark inset panel with pinned headline and stacking cards ─────────── */
+
+.mk-dark {
+  display: grid;
+  gap: 2.5rem;
+  padding: clamp(1.5rem, 5vw, 4.5rem);
+  border-radius: var(--radius-xl);
+  background: var(--ink);
+  color: #fff;
+}
+
+.mk-dark__intro .mk-h2 {
+  font-size: clamp(2rem, 3.6vw, 3.1rem);
+}
+
+.mk-dark__intro p {
+  max-width: 28em;
+  margin: 1.25rem 0 1.75rem;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 1.0625rem;
+}
+
+.mk-stack {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.mk-stack__card {
+  display: grid;
+  gap: 1.5rem;
+  padding: clamp(1.4rem, 3vw, 2.25rem);
+  border-radius: 26px;
+  color: var(--ink);
+  box-shadow: 0 -12px 30px -22px rgba(0, 0, 0, 0.5);
+}
+
+.mk-stack__copy p {
+  margin: 0;
+  color: var(--ink-soft);
+  line-height: 1.6;
+}
+
+.mk-stack__card .mk-panel {
+  max-width: none;
+  border: 0;
+  border-radius: 18px;
+  box-shadow: var(--shadow-soft);
+}
+
+.mk-tint--chat {
+  background: var(--tint-chat);
+}
+
+.mk-tint--paper {
+  background: var(--tint-paper);
+}
+
+.mk-tint--red {
+  background: var(--tint-red);
+}
+
+.mk-tint--sky {
+  background: var(--tint-sky);
+}
+
+@media (min-width: 1000px) {
+  .mk-dark {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    gap: 4rem;
+    align-items: start;
+  }
+
+  .mk-dark__intro {
+    position: sticky;
+    top: 7rem;
+  }
+
+  .mk-stack {
+    gap: 2.5rem;
+  }
+
+  /* Cards pin a little lower each, so they pile up like paper. */
+  .mk-stack__card {
+    position: sticky;
+    top: calc(6.5rem + var(--i, 0) * 1.5rem);
+    min-height: 26rem;
+    align-content: space-between;
+  }
+}
+
+/* ─── Setup: tinted panel, numbered cards ───────────────────────────────── */
+
+.mk-setup {
+  padding: clamp(2rem, 6vw, 5rem) clamp(1.25rem, 4vw, 4rem);
+  border-radius: var(--radius-xl);
+}
+
+.mk-setup .mk-steps {
+  margin-top: 3rem;
+  gap: 1rem;
+}
+
+.mk-setup .mk-step {
+  padding: 1.75rem 1.5rem;
+  border: 0;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.mk-setup .mk-step__n {
+  display: inline-block;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--chat-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.mk-setup .mk-step__title {
+  margin: 1.25rem 0 0.5rem;
+  color: var(--ink);
+  font-size: 1.25rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.mk-setup .mk-step__text {
+  color: var(--ink-soft);
+}
+
+/* ─── Pricing ───────────────────────────────────────────────────────────── */
+
+.mk-pricing__intro {
+  display: block;
+  margin-bottom: 3rem;
+  text-align: center;
+}
+
+.mk-pricing__intro p {
+  max-width: 34em;
+  margin: 1.25rem auto 0;
+}
+
+.mk-plans {
+  max-width: 62rem;
+  margin-inline: auto;
+}
+
+.mk-plan {
+  padding: 2rem;
+  border: 0;
+  border-radius: 26px;
+  background: #fff;
+  box-shadow: var(--shadow-soft);
+}
+
+.mk-plan__amount {
+  font-size: 3.25rem;
+  font-weight: 500;
+  letter-spacing: -0.045em;
+}
+
+.mk-plan--featured {
+  border: 0;
+  background: var(--ink);
+  color: #fff;
+}
+
+.mk-plan--featured .mk-plan__period,
+.mk-plan--featured .mk-plan__tagline,
+.mk-plan--featured .mk-plan__features {
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.mk-plan--featured .mk-plan__features {
+  border-top-color: rgba(255, 255, 255, 0.14);
+}
+
+.mk-plan--featured .mk-plan__check {
+  color: var(--chat);
+}
+
+/* ─── Closing call to action ────────────────────────────────────────────── */
+
+.mk-closing {
+  display: grid;
+  justify-items: center;
+  gap: 1.25rem;
+  padding: clamp(3rem, 8vw, 6rem) clamp(1.25rem, 4vw, 3rem);
+  border-top: 0;
+  border-radius: var(--radius-xl);
+  background:
+    repeating-radial-gradient(
+      circle at 50% 115%,
+      rgba(255, 255, 255, 0.04) 0 5.5rem,
+      transparent 5.5rem 11rem
+    ),
+    var(--ink);
+  color: #fff;
+  text-align: center;
+}
+
+.mk-closing p {
+  max-width: 32em;
+  margin: 0;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 1.0625rem;
+}
+
+.mk-closing .mk-h2 {
+  max-width: 18ch;
+}
+
+.mk-closing__actions {
+  justify-content: center;
+  margin-top: 0.75rem;
+}
+
+/* ─── Footer ────────────────────────────────────────────────────────────── */
+
+.mk-footer {
+  padding: 4rem 0 3rem;
+  border-top: 0;
+  background: transparent;
+}
+
+.mk-footer__row {
+  gap: 2.5rem;
+}
+
+.mk-footer__legal {
+  margin-top: 1.5rem;
+}
+
+.mk-footer__cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 2rem;
+}
+
+.mk-footer__heading {
+  margin: 0 0 1rem;
+  color: var(--muted-ink);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.mk-footer__col ul {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mk-footer__col a {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.mk-footer__col a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+@media (min-width: 900px) {
+  .mk-footer__row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  }
+}
+
+/* ─── Sign in / sign up ─────────────────────────────────────────────────── */
+
+.auth-page {
+  display: grid;
+  align-items: stretch;
+  justify-content: stretch;
+  gap: 1.5rem;
+  min-height: 100vh;
+  padding: 1rem;
+  overflow: visible;
+  background:
+    radial-gradient(40rem 24rem at 0% 0%, rgba(220, 241, 227, 0.8), transparent 70%),
+    var(--paper);
+}
+
+.auth-page__inner {
+  align-self: center;
+  justify-self: center;
+  max-width: 28rem;
+  padding: 2rem 0;
+}
+
+.auth-card {
+  padding: clamp(1.5rem, 4vw, 2.5rem);
+  border: 0;
+  border-radius: 28px;
+  background: #fff;
+  backdrop-filter: none;
+  box-shadow: var(--shadow-soft);
+}
+
+.auth-card__title {
+  font-size: 2.1rem;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+
+.auth-card .badge {
+  border: 0;
+  background: var(--chat);
+  color: var(--chat-ink);
+}
+
+.auth-card .input {
+  min-height: 3rem;
+  border-radius: 14px;
+  background: var(--paper);
+  border-color: transparent;
+}
+
+.auth-card .input:hover {
+  border-color: var(--line-strong);
+}
+
+.auth-card .input:focus {
+  border-color: var(--ink);
+  background: #fff;
+}
+
+.auth-card .btn-primary {
+  min-height: 3.1rem;
+  margin-top: 0.5rem;
+}
+
+.auth-page__back a {
+  color: var(--ink-soft);
+  text-shadow: none;
+}
+
+.auth-page__back a:hover {
+  color: var(--ink);
+}
+
+.auth-aside {
+  display: none;
+}
+
+@media (min-width: 1000px) {
+  .auth-page {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    padding: 1.25rem;
+  }
+
+  .auth-aside {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1.25rem;
+    padding: clamp(2.5rem, 5vw, 5rem);
+    overflow: hidden;
+    border-radius: var(--radius-xl);
+    background:
+      repeating-radial-gradient(
+        circle at 110% 110%,
+        rgba(255, 255, 255, 0.04) 0 5rem,
+        transparent 5rem 10rem
+      ),
+      var(--ink);
+    color: #fff;
+  }
+
+  .auth-aside__title {
+    max-width: 14ch;
+    margin: 0;
+    font-size: clamp(2.4rem, 3.6vw, 3.4rem);
+    font-weight: 500;
+    line-height: 1.05;
+    letter-spacing: -0.04em;
+  }
+
+  .auth-aside__text {
+    max-width: 30em;
+    margin: 0;
+    color: rgba(255, 255, 255, 0.72);
+    font-size: 1.0625rem;
+  }
+
+  .auth-aside__cards {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-top: 1.5rem;
+  }
+
+  .auth-aside__card {
+    position: static;
+    color: var(--ink);
+  }
+
+  .auth-aside__card + .auth-aside__card {
+    animation-delay: -3s;
+  }
+}
+
+/* ─── Dashboard ─────────────────────────────────────────────────────────── */
+
+.admin-shell {
+  --admin-font: var(--font-onest), system-ui, sans-serif;
+  --admin-font-alt: var(--font-onest), system-ui, sans-serif;
+}
+
+/* Sidebar: ink, with pill links; the current page is a white pill. */
+.admin-nav__link {
+  border-radius: 999px;
+  padding: 9px 14px;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.admin-nav__link--active,
+.admin-nav__link--active:hover {
+  background: #fff;
+  color: var(--ink);
+}
+
+.admin-nav__link--active .admin-nav__icon {
+  opacity: 1;
+}
+
+.admin-nav__link--active::before {
+  display: none;
+}
+
+/* Top bar: light and borderless, like the site's header. */
+.admin-topbar {
+  border-bottom: 0;
+  background: rgba(244, 246, 243, 0.85);
+  backdrop-filter: saturate(1.4) blur(10px);
+}
+
+.admin-topbar__menu,
+.admin-topbar__user-btn {
+  border-radius: 999px;
+}
+
+.admin-topbar__dropdown {
+  border: 0;
+  border-radius: 18px;
+  box-shadow: var(--shadow-lift);
+}
+
+/* Page heading: big and regular weight. */
+.admin-page-head__inner {
+  padding-top: 28px;
+}
+
+.admin-page-head__title {
+  font-size: clamp(1.8rem, 3vw, 2.4rem);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+
+/* Content fades up when a page opens. */
+.admin-main {
+  animation: admin-enter 0.5s var(--ease-out) both;
+}
+
+@keyframes admin-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-main {
+    animation: none;
+  }
+}
+
+/* Panels: no borders, soft shadow, generous corners. */
+.admin-panel {
+  border: 0;
+  border-radius: 24px;
+  box-shadow: var(--shadow-soft);
+  overflow: hidden;
+}
+
+.admin-panel__head {
+  padding: 18px 24px;
+  border-bottom-color: rgba(16, 37, 43, 0.07);
+}
+
+.admin-panel__title,
+.products-listing .admin-panel__title {
+  font-size: 1.125rem;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+
+/* Overview figures: tinted cards that lift on hover. */
+.admin-stat-card {
+  border: 0;
+  border-radius: 22px;
+  background: var(--tint-chat);
+  transition:
+    transform 0.25s var(--ease-out),
+    box-shadow 0.25s ease;
+}
+
+.admin-stat-card:nth-child(4n + 2) {
+  background: var(--tint-sky);
+}
+
+.admin-stat-card:nth-child(4n + 3) {
+  background: var(--tint-paper);
+}
+
+.admin-stat-card:nth-child(4n + 4) {
+  background: var(--tint-red);
+}
+
+.admin-stat-card:hover {
+  border-color: transparent;
+  box-shadow: var(--shadow-soft);
+  transform: translateY(-3px);
+}
+
+.admin-stat-card__value {
+  font-size: 2.4rem;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+}
+
+/* Buttons and fields inside the dashboard. */
+.admin-shell .btn-primary,
+.admin-shell .btn-outline,
+.admin-shell .btn-ink {
+  border-radius: 999px;
+}
+
+.admin-shell .input {
+  border-radius: 14px;
+}
+
+.products-toolbar__field,
+.products-toolbar__search-btn,
+.products-toolbar__add,
+.products-table__action,
+.products-pagination__page {
+  border-radius: 999px !important;
+}
+
+/* Tables sit inside rounded panels; soften the header row. */
+.products-table th {
+  background: var(--paper);
+  color: var(--muted-ink);
+  font-weight: 500;
+}
+
+.products-table tbody tr:nth-child(even) {
+  background: transparent;
+}
+
+.products-table tbody tr:hover {
+  background: rgba(220, 241, 227, 0.35);
+}
+
+/* Dialogs. */
+.admin-modal__dialog {
+  border: 0;
+  border-radius: 28px;
+  box-shadow: var(--shadow-lift);
+}
+
+.admin-modal__close {
+  border-radius: 999px;
+}
+
+/* Inbox bubbles match the site's chat. */
+.inbox-msg {
+  border-radius: 18px;
+}
+
+.inbox-list__item--active {
+  background: var(--tint-red);
+}
