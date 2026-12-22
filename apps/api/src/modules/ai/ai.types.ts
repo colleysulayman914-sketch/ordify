@@ -60,6 +60,7 @@ export const COMMERCE_TOOL_NAMES = [
   'getMyBookings',
   'cancelBooking',
   'requestHumanSupport',
+  'rememberCustomerName',
 ] as const;
 
 export type CommerceToolName = (typeof COMMERCE_TOOL_NAMES)[number];

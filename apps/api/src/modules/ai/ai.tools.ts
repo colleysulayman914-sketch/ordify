@@ -13,6 +13,7 @@ import { OrdersService } from '../orders/orders.service';
 import { isNegotiable } from '../products/price-negotiation';
 import { PriceNegotiationService } from '../products/price-negotiation.service';
 import { ProductsService } from '../products/products.service';
+import { cleanCustomerName } from './customer-name';
 import type {
   AiTurnContext,
   CommerceToolName,
@@ -229,6 +230,16 @@ export class CommerceToolsService {
         name: 'requestHumanSupport',
         description: 'Hand the conversation to a human and pause automation.',
         parameters: { type: 'object', properties: {} },
+      },
+      {
+        name: 'rememberCustomerName',
+        description:
+          'Save the name the customer asked to be called, so this shop greets them by it in later chats. Pass only the name itself, e.g. "Fatou".',
+        parameters: {
+          type: 'object',
+          properties: { name: { type: 'string' } },
+          required: ['name'],
+        },
       },
     ];
   }
@@ -485,6 +496,17 @@ export class CommerceToolsService {
           { customerId: ctx.customerId },
         );
         return { cancelled: true, booking: summarizeBooking(booking) };
+      }
+      case 'rememberCustomerName': {
+        const name = cleanCustomerName(requireString(obj, 'name'));
+        if (name === null) {
+          return { saved: false, error: 'That does not look like a name.' };
+        }
+        await this.prisma.conversation.update({
+          where: { id: ctx.conversationId },
+          data: { customerPreferredName: name },
+        });
+        return { saved: true, name };
       }
       case 'requestHumanSupport': {
         await this.prisma.conversation.update({

@@ -412,6 +412,9 @@ model Conversation {
   businessId String             @map("business_id") @db.Uuid
   customerId String             @map("customer_id") @db.Uuid
   status     ConversationStatus @default(ACTIVE)
+  /// What the customer asked this shop to call them; the assistant uses it
+  /// in later chats. Per shop, unlike the WhatsApp profile name on Customer.
+  customerPreferredName String? @map("customer_preferred_name") @db.VarChar(80)
   createdAt  DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt  DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
 
