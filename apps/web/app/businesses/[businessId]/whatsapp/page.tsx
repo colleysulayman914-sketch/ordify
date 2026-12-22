@@ -1,9 +1,10 @@
 import { PageHeader } from '@/components/dashboard/PageHeader';
 import { WhatsAppConnectForms } from '@/components/whatsapp/WhatsAppConnectForms';
 import {
-  TwilioSandboxButton,
+  SandboxButton,
   formatSandboxNumber,
-} from '@/components/whatsapp/TwilioSandboxPanel';
+  sandboxProviderName,
+} from '@/components/whatsapp/SandboxPanel';
 import { apiFetch } from '@/lib/api';
 import type { WhatsAppConnection } from '@/lib/types';
 
@@ -35,7 +36,8 @@ export default async function WhatsAppPage({ params }: PageProps) {
     `/businesses/${businessId}/whatsapp`,
   );
   const connected = connection.status === 'CONNECTED';
-  const sandbox = connection.twilioSandbox;
+  const sandbox = connection.sandbox;
+  const providerName = sandboxProviderName(sandbox.provider);
 
   return (
     <div>
@@ -74,7 +76,7 @@ export default async function WhatsAppPage({ params }: PageProps) {
                 <div>
                   <p className="admin-summary__label">Connected through</p>
                   <p className="admin-summary__value">
-                    Twilio’s WhatsApp sandbox (testing)
+                    {providerName}’s WhatsApp sandbox (testing)
                   </p>
                 </div>
                 <div>
@@ -90,15 +92,18 @@ export default async function WhatsAppPage({ params }: PageProps) {
                   </p>
                 </div>
                 <p className="admin-muted whatsapp-connect__full">
-                  To chat with your shop, a customer first sends your sandbox
-                  join code (shown in the Twilio console, e.g. “join
-                  happy-tiger”) to {formatSandboxNumber(sandbox.number)} on
-                  WhatsApp. After that your AI assistant replies, and chats,
-                  orders and bookings appear here as usual. A join lasts 72
-                  hours.
+                  To chat with your shop, a customer first sends the sandbox
+                  join message shown in your {providerName} dashboard to{' '}
+                  {formatSandboxNumber(sandbox.number)} on WhatsApp. After that
+                  your AI assistant replies, and chats, orders and bookings
+                  appear here as usual.
                 </p>
                 <div className="whatsapp-connect__full">
-                  <TwilioSandboxButton businessId={businessId} inUse />
+                  <SandboxButton
+                    businessId={businessId}
+                    inUse
+                    provider={sandbox.provider}
+                  />
                 </div>
               </div>
             ) : connected ? (
@@ -156,18 +161,22 @@ export default async function WhatsAppPage({ params }: PageProps) {
           <section className="admin-panel">
             <div className="admin-panel__head">
               <h2 className="admin-panel__title">
-                Test with Twilio’s WhatsApp sandbox
+                Test with {providerName}’s WhatsApp sandbox
               </h2>
             </div>
             <div className="admin-panel__body">
               <p className="admin-muted whatsapp-connect__intro">
                 While your own number waits for Meta, your shop can answer on
-                Twilio’s shared test number,{' '}
+                {` ${providerName}’s`} shared test number,{' '}
                 {formatSandboxNumber(sandbox.number)}. Customers send the
-                sandbox join code once, then chat with your AI assistant as
+                sandbox join message once, then chat with your AI assistant as
                 normal. Only one shop can use the sandbox at a time.
               </p>
-              <TwilioSandboxButton businessId={businessId} inUse={false} />
+              <SandboxButton
+                businessId={businessId}
+                inUse={false}
+                provider={sandbox.provider}
+              />
             </div>
           </section>
         ) : null}

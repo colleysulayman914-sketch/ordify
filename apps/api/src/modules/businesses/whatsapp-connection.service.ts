@@ -15,8 +15,10 @@ import {
   WhatsAppOnboardingClient,
   type CodeMethod,
 } from '../whatsapp/whatsapp-onboarding.client';
-import { isTwilioNumberId, numberFromTwilioId } from '../whatsapp/twilio';
+import { isTwilioNumberId } from '../whatsapp/twilio';
 import { TwilioWhatsAppClient } from '../whatsapp/twilio.client';
+import { isVonageNumberId } from '../whatsapp/vonage';
+import { VonageWhatsAppClient } from '../whatsapp/vonage.client';
 import type { SetWhatsAppNumberDto } from './dto/whatsapp-connection.dto';
 import { formatWhatsAppPhone, parseWhatsAppPhone } from './whatsapp-phone';
 
@@ -33,15 +35,20 @@ export interface WhatsAppConnectionView {
   connectedAt: Date | null;
   /** Meta display-name review status, e.g. PENDING_REVIEW or APPROVED. */
   nameStatus?: string;
-  /** Twilio's WhatsApp sandbox, for testing without our own Meta app. */
-  twilioSandbox: {
-    /** Twilio is set up on the server, so the sandbox can be used. */
+  /** A provider's WhatsApp sandbox, for testing without our own Meta app. */
+  sandbox: {
+    /** A sandbox (Vonage or Twilio) is set up on the server. */
     available: boolean;
     /** This shop is answering on the sandbox. */
     inUse: boolean;
-    /** The sandbox number customers message, e.g. +14155238886. */
+    provider: 'vonage' | 'twilio' | null;
+    /** The sandbox number customers message, e.g. +14157386102. */
     number: string | null;
   };
+}
+
+function isSandboxNumberId(id: string | null | undefined): boolean {
+  return isTwilioNumberId(id) || isVonageNumberId(id);
 }
 
 /**
@@ -56,6 +63,7 @@ export class WhatsAppConnectionService {
     private readonly prisma: PrismaService,
     private readonly onboarding: WhatsAppOnboardingClient,
     private readonly twilio: TwilioWhatsAppClient,
+    private readonly vonage: VonageWhatsAppClient,
   ) {}
 
   async get(businessId: string): Promise<WhatsAppConnectionView> {
@@ -64,7 +72,7 @@ export class WhatsAppConnectionService {
     if (
       business.whatsappStatus !== WhatsAppConnectionStatus.CONNECTED ||
       business.whatsappPhoneNumberId === null ||
-      isTwilioNumberId(business.whatsappPhoneNumberId)
+      isSandboxNumberId(business.whatsappPhoneNumberId)
     ) {
       return view;
     }
@@ -201,14 +209,15 @@ export class WhatsAppConnectionService {
   }
 
   /**
-   * Answer customers on Twilio's WhatsApp sandbox instead of the shop's own
-   * number, e.g. while the Meta app is waiting for review. One shop at a time.
+   * Answer customers on a provider's WhatsApp sandbox (Vonage, else Twilio)
+   * instead of the shop's own number, e.g. while the Meta app is waiting for
+   * review. One shop per sandbox number at a time.
    */
-  async useTwilioSandbox(businessId: string): Promise<WhatsAppConnectionView> {
-    const numberId = this.twilio.numberId();
+  async useSandbox(businessId: string): Promise<WhatsAppConnectionView> {
+    const numberId = this.sandboxNumberId();
     if (numberId === null) {
       throw new BadRequestException(
-        'Twilio is not set up on the server yet (TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_WHATSAPP_NUMBER).',
+        'No WhatsApp sandbox is set up on the server yet (Vonage or Twilio settings).',
       );
     }
     const business = await this.load(businessId);
@@ -236,17 +245,17 @@ export class WhatsAppConnectionService {
         error.code === 'P2002'
       ) {
         throw new ConflictException(
-          'Another shop is already using the Twilio sandbox. Stop it there first.',
+          'Another shop is already using the WhatsApp sandbox. Stop it there first.',
         );
       }
       throw error;
     }
   }
 
-  /** Stop using the Twilio sandbox, so the shop can connect its own number. */
-  async stopTwilioSandbox(businessId: string): Promise<WhatsAppConnectionView> {
+  /** Stop using the sandbox, so the shop can connect its own number. */
+  async stopSandbox(businessId: string): Promise<WhatsAppConnectionView> {
     const business = await this.load(businessId);
-    if (!isTwilioNumberId(business.whatsappPhoneNumberId)) {
+    if (!isSandboxNumberId(business.whatsappPhoneNumberId)) {
       return this.toView(business);
     }
     const updated = await this.prisma.business.update({
@@ -260,19 +269,22 @@ export class WhatsAppConnectionService {
     return this.toView(updated);
   }
 
+  /** The sandbox number id to offer: Vonage when set up, else Twilio. */
+  private sandboxNumberId(): string | null {
+    return this.vonage.numberId() ?? this.twilio.numberId();
+  }
+
   private toView(business: Business): WhatsAppConnectionView {
-    const inUse = isTwilioNumberId(business.whatsappPhoneNumberId);
-    const sandboxId = this.twilio.numberId();
+    const current = business.whatsappPhoneNumberId;
+    const inUse = isSandboxNumberId(current);
+    const id = inUse ? current! : this.sandboxNumberId();
     return {
       ...baseView(business),
-      twilioSandbox: {
-        available: sandboxId !== null,
+      sandbox: {
+        available: this.sandboxNumberId() !== null,
         inUse,
-        number: inUse
-          ? numberFromTwilioId(business.whatsappPhoneNumberId!)
-          : sandboxId !== null
-            ? numberFromTwilioId(sandboxId)
-            : null,
+        provider: id === null ? null : isVonageNumberId(id) ? 'vonage' : 'twilio',
+        number: id === null ? null : id.slice(id.indexOf(':') + 1),
       },
     };
   }
@@ -323,7 +335,7 @@ function displayNameFor(business: Business): string {
 
 function baseView(
   business: Business,
-): Omit<WhatsAppConnectionView, 'twilioSandbox'> {
+): Omit<WhatsAppConnectionView, 'sandbox'> {
   return {
     countryCode: business.whatsappCountryCode,
     phoneNumber: business.whatsappPhoneNumber,

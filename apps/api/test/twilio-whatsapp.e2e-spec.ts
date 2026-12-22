@@ -37,6 +37,11 @@ describe('WhatsApp through the Twilio sandbox (e2e)', () => {
     process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
     process.env.TWILIO_WHATSAPP_NUMBER = sandbox;
     process.env.TWILIO_WEBHOOK_URL = WEBHOOK_URL;
+    // Vonage would win over Twilio for the sandbox button.
+    delete process.env.VONAGE_API_KEY;
+    delete process.env.VONAGE_API_SECRET;
+    delete process.env.VONAGE_WHATSAPP_NUMBER;
+    delete process.env.VONAGE_WEBHOOK_TOKEN;
 
     const moduleFixture = await Test.createTestingModule({
       imports: [AppModule],
@@ -125,20 +130,21 @@ describe('WhatsApp through the Twilio sandbox (e2e)', () => {
       .get(`/v1/businesses/${businessId}/whatsapp`)
       .set(auth)
       .expect(200);
-    expect(before.body.twilioSandbox).toEqual({
+    expect(before.body.sandbox).toEqual({
       available: true,
       inUse: false,
+      provider: 'twilio',
       number: sandbox,
     });
 
     const on = await http()
-      .post(`/v1/businesses/${businessId}/whatsapp/twilio-sandbox`)
+      .post(`/v1/businesses/${businessId}/whatsapp/sandbox`)
       .set(auth)
       .expect(200);
     expect(on.body).toMatchObject({
       status: 'CONNECTED',
       phoneNumberId: `twilio:${sandbox}`,
-      twilioSandbox: { available: true, inUse: true, number: sandbox },
+      sandbox: { available: true, inUse: true, provider: 'twilio', number: sandbox },
     });
   });
 
@@ -200,13 +206,13 @@ describe('WhatsApp through the Twilio sandbox (e2e)', () => {
 
   it('can stop using the sandbox', async () => {
     const off = await http()
-      .delete(`/v1/businesses/${businessId}/whatsapp/twilio-sandbox`)
+      .delete(`/v1/businesses/${businessId}/whatsapp/sandbox`)
       .set(auth)
       .expect(200);
     expect(off.body).toMatchObject({
       status: 'NOT_STARTED',
       phoneNumberId: null,
-      twilioSandbox: { inUse: false },
+      sandbox: { inUse: false },
     });
     // Messages to the sandbox are now ignored rather than answered.
     const { status, reply } = await send('services');

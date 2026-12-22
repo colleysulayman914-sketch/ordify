@@ -26,6 +26,11 @@ import {
   type TwilioInboundParams,
 } from './twilio';
 import {
+  vonageNumberId,
+  vonageTokenMatches,
+  type VonageInboundMessage,
+} from './vonage';
+import {
   normalizeWhatsAppPhone,
   verifyWhatsAppSignature,
 } from './whatsapp.signature';
@@ -205,6 +210,88 @@ export class WhatsAppService {
         provider: 'twilio',
       } as unknown as Prisma.InputJsonValue,
     });
+  }
+
+  /**
+   * An incoming message from the Vonage Messages API (e.g. its WhatsApp
+   * sandbox). Our webhook URL carries a secret ?token= that only Vonage has.
+   */
+  async handleVonageWebhook(input: {
+    payload: VonageInboundMessage;
+    token: unknown;
+  }): Promise<void> {
+    if ((this.config.VONAGE_WEBHOOK_TOKEN ?? '') === '') {
+      throw new ServiceUnavailableException(
+        'VONAGE_WEBHOOK_TOKEN is not configured.',
+      );
+    }
+    if (!vonageTokenMatches(this.config.VONAGE_WEBHOOK_TOKEN, input.token)) {
+      this.logger.warn('Invalid Vonage webhook token');
+      throw new BadRequestException('Invalid Vonage webhook token.');
+    }
+
+    const { payload } = input;
+    if (payload.channel !== undefined && payload.channel !== 'whatsapp') return;
+    const to = payload.to ?? '';
+    const from = payload.from ?? '';
+    const id = payload.message_uuid;
+    if (to === '' || from === '' || id === undefined || id === '') return;
+
+    const phoneNumberId = vonageNumberId(to);
+    const business = await this.prisma.business.findUnique({
+      where: { whatsappPhoneNumberId: phoneNumberId },
+    });
+    if (business === null) {
+      this.logger.warn(
+        { phoneNumberId },
+        'No shop is using this Vonage WhatsApp number',
+      );
+      return;
+    }
+
+    const loc = payload.location;
+    const latitude = Number(loc?.lat ?? loc?.latitude);
+    const longitude = Number(loc?.long ?? loc?.longitude);
+    const text = payload.text ?? '';
+    const message: InboundMessage =
+      payload.message_type === 'location' &&
+      Number.isFinite(latitude) &&
+      Number.isFinite(longitude)
+        ? {
+            from: normalizeWhatsAppPhone(from),
+            id,
+            type: 'location',
+            location: {
+              latitude,
+              longitude,
+              ...(loc?.name ? { name: loc.name } : {}),
+              ...(loc?.address ? { address: loc.address } : {}),
+            },
+          }
+        : {
+            from: normalizeWhatsAppPhone(from),
+            id,
+            type: text.length > 0 ? 'text' : 'unsupported',
+            ...(text.length > 0 ? { text: { body: text } } : {}),
+          };
+
+    await this.ingestInboundMessage({
+      businessId: business.id,
+      phoneNumberId,
+      message,
+      ...(payload.profile?.name ? { contactName: payload.profile.name } : {}),
+      rawPayload: {
+        ...message,
+        provider: 'vonage',
+      } as unknown as Prisma.InputJsonValue,
+    });
+  }
+
+  /** Vonage delivery status callbacks: only the token is checked. */
+  assertVonageToken(token: unknown): void {
+    if (!vonageTokenMatches(this.config.VONAGE_WEBHOOK_TOKEN, token)) {
+      throw new BadRequestException('Invalid Vonage webhook token.');
+    }
   }
 
   /** Used by the BullMQ processor (and mock path) to send an AI reply. */

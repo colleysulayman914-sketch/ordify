@@ -150,11 +150,12 @@ export type WhatsAppConnection = {
   connectedAt: string | null;
   /** Meta display-name review status, e.g. PENDING_REVIEW or APPROVED. */
   nameStatus?: string;
-  /** Twilio's WhatsApp sandbox, for testing without our own Meta app. */
-  twilioSandbox: {
+  /** A provider's WhatsApp sandbox, for testing without our own Meta app. */
+  sandbox: {
     available: boolean;
     inUse: boolean;
-    /** The sandbox number, e.g. +14155238886. */
+    provider: 'vonage' | 'twilio' | null;
+    /** The sandbox number, e.g. +14157386102. */
     number: string | null;
   };
 };

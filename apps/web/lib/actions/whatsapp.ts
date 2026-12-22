@@ -60,16 +60,16 @@ export async function requestWhatsAppCode(
   });
 }
 
-export async function startTwilioSandbox(
+export async function startSandbox(
   businessId: string,
 ): Promise<WhatsAppActionState> {
-  return run(businessId, '/twilio-sandbox', { method: 'POST' });
+  return run(businessId, '/sandbox', { method: 'POST' });
 }
 
-export async function stopTwilioSandbox(
+export async function stopSandbox(
   businessId: string,
 ): Promise<WhatsAppActionState> {
-  return run(businessId, '/twilio-sandbox', { method: 'DELETE' });
+  return run(businessId, '/sandbox', { method: 'DELETE' });
 }
 
 export async function verifyWhatsAppCode(

@@ -95,19 +95,19 @@ export class BusinessesController {
     return this.whatsapp.requestCode(businessId, dto.method);
   }
 
-  @Post(':businessId/whatsapp/twilio-sandbox')
+  @Post(':businessId/whatsapp/sandbox')
   @HttpCode(200)
   @UseGuards(RolesGuard)
   @Roles(BusinessRole.OWNER)
-  useTwilioSandbox(@Param('businessId', ParseUUIDPipe) businessId: string) {
-    return this.whatsapp.useTwilioSandbox(businessId);
+  useSandbox(@Param('businessId', ParseUUIDPipe) businessId: string) {
+    return this.whatsapp.useSandbox(businessId);
   }
 
-  @Delete(':businessId/whatsapp/twilio-sandbox')
+  @Delete(':businessId/whatsapp/sandbox')
   @UseGuards(RolesGuard)
   @Roles(BusinessRole.OWNER)
-  stopTwilioSandbox(@Param('businessId', ParseUUIDPipe) businessId: string) {
-    return this.whatsapp.stopTwilioSandbox(businessId);
+  stopSandbox(@Param('businessId', ParseUUIDPipe) businessId: string) {
+    return this.whatsapp.stopSandbox(businessId);
   }
 
   @Post(':businessId/whatsapp/verify-code')

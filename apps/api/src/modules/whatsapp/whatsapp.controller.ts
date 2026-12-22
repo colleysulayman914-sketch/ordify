@@ -14,6 +14,7 @@ import {
 import { SkipThrottle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { APP_CONFIG, type AppConfig } from '../../common/config';
+import type { VonageInboundMessage } from './vonage';
 import { WhatsAppService } from './whatsapp.service';
 import type { WhatsAppWebhookPayload } from './whatsapp.types';
 
@@ -73,5 +74,24 @@ export class WhatsAppController {
         `${req.protocol}://${req.get('host') ?? ''}${req.originalUrl}`,
     });
     res.status(200).type('text/xml').send('<Response></Response>');
+  }
+
+  /** Vonage Messages API "Inbound" webhook: URL must include ?token=. */
+  @Post('vonage/inbound')
+  @HttpCode(200)
+  async receiveVonage(
+    @Query('token') token: unknown,
+    @Body() payload: VonageInboundMessage,
+  ) {
+    await this.whatsapp.handleVonageWebhook({ payload: payload ?? {}, token });
+    return { status: 'ok' };
+  }
+
+  /** Vonage "Status" webhook (delivered, read...). Acknowledged only. */
+  @Post('vonage/status')
+  @HttpCode(200)
+  vonageStatus(@Query('token') token: unknown) {
+    this.whatsapp.assertVonageToken(token);
+    return { status: 'ok' };
   }
 }
