@@ -59,6 +59,23 @@ describe('business categories', () => {
     expect(buildSystemPrompt(null)).not.toContain('on behalf of');
   });
 
+  it('tells the assistant bookings are only confirmed once paid', () => {
+    const paid = businessPromptContext({
+      name: 'Lamin Cuts',
+      category: BusinessCategory.BARBER_SALON,
+      bookingRequiresPayment: true,
+    });
+    expect(paid).toContain('must be paid in full before they are confirmed');
+    expect(paid).toContain('Never call a booking confirmed');
+    expect(
+      businessPromptContext({
+        name: 'Lamin Cuts',
+        category: BusinessCategory.BARBER_SALON,
+        bookingRequiresPayment: false,
+      }),
+    ).not.toContain('paid in full');
+  });
+
   it('asks for a human, structured, emoji-free voice grounded in the shop', () => {
     const prompt = buildSystemPrompt({
       name: 'Lamin Cuts',

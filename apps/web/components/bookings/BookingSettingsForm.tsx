@@ -93,6 +93,22 @@ export function BookingSettingsForm({
       </fieldset>
 
       <fieldset className="booking-settings__home">
+        <legend className="label">Payment</legend>
+        <label className="product-edit__toggle">
+          <input
+            type="checkbox"
+            name="requiresPayment"
+            defaultChecked={settings.requiresPayment}
+          />
+          Customers must pay in full to confirm a booking
+        </label>
+        <p className="admin-muted whatsapp-connect__hint">
+          The time is held while they pay with the link Ordify sends, and
+          released if they don&apos;t pay in time. Home-visit fees are included.
+        </p>
+      </fieldset>
+
+      <fieldset className="booking-settings__home">
         <legend className="label">Home service</legend>
         <label className="product-edit__toggle">
           <input

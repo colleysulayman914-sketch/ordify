@@ -105,6 +105,7 @@ export async function saveBookingSettings(
       body: JSON.stringify({
         capacity: Number(formData.get('capacity') ?? 1),
         hours,
+        requiresPayment: formData.get('requiresPayment') === 'on',
         homeServiceEnabled: formData.get('homeServiceEnabled') === 'on',
         homeServiceTravelMinutes: Number(
           formData.get('homeServiceTravelMinutes') ?? 30,

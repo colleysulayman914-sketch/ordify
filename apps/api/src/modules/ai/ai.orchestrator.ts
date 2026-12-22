@@ -42,6 +42,7 @@ type PromptBusiness = {
   Pick<
     Business,
     | 'homeServiceEnabled'
+    | 'bookingRequiresPayment'
     | 'description'
     | 'address'
     | 'landmark'

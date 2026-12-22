@@ -7,6 +7,8 @@ import { APP_CONFIG, type AppConfig } from './../src/common/config';
 import { configureHttpEdge } from './../src/common/http';
 import { PrismaService } from './../src/common/prisma';
 import { BookingsService } from './../src/modules/bookings/bookings.service';
+import { signModemWebhook } from './../src/modules/payments/modem.signature';
+import { PaymentsService } from './../src/modules/payments/payments.service';
 import { uniqueWhatsAppNumber } from './helpers/whatsapp-number';
 
 // `||`, not `??`: a local .env can define the var as an empty string.
@@ -168,7 +170,8 @@ describe('Bookings and staff inbox (e2e)', () => {
       const res = await http()
         .put(`/v1/businesses/${businessId}/booking-settings`)
         .set(auth)
-        .send({ capacity: 1, hours })
+        // These tests book instantly; pay-to-confirm is tested at the end.
+        .send({ capacity: 1, hours, requiresPayment: false })
         .expect(200);
       expect(res.body.capacity).toBe(1);
       expect(res.body.hours[3]).toMatchObject({
@@ -439,6 +442,107 @@ describe('Bookings and staff inbox (e2e)', () => {
             true,
           ),
       ).rejects.toThrow('only available at the shop');
+    });
+  });
+
+  describe('pay in full to confirm a booking', () => {
+    // A day with no other bookings in this suite.
+    const day = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+    const MODEM_SECRET =
+      process.env.MODEM_WEBHOOK_SECRET || 'ci-modem-webhook-secret-for-tests!!';
+
+    async function customerId(phone: string): Promise<string> {
+      const customer = await prisma.customer.findFirstOrThrow({
+        where: { phone },
+      });
+      return customer.id;
+    }
+
+    it('holds the time with a payment link, then confirms once paid', async () => {
+      process.env.MODEM_WEBHOOK_SECRET = MODEM_SECRET;
+      const settings = await http()
+        .put(`/v1/businesses/${businessId}/booking-settings`)
+        .set(auth)
+        .send({ requiresPayment: true })
+        .expect(200);
+      expect(settings.body.requiresPayment).toBe(true);
+
+      const bookings = app.get(BookingsService);
+      const held = await bookings.book({
+        businessId,
+        customerId: await customerId(fatou),
+        serviceId: haircutId,
+        startsAt: `${day}T09:00`,
+      });
+      expect(held.status).toBe('PENDING_PAYMENT');
+      expect(held.payment?.launchUrl).toContain('/pay/');
+      expect(held.payment?.amountCents).toBe(30000);
+
+      // A held time is taken: nobody else can book it meanwhile.
+      await expect(
+        bookings.book({
+          businessId,
+          customerId: await customerId(lamin),
+          serviceId: haircutId,
+          startsAt: `${day}T09:00`,
+        }),
+      ).rejects.toThrow('fully booked');
+
+      // Modem Pay reports the full payment.
+      const event = {
+        event: 'charge.succeeded',
+        payload: {
+          id: `chg_booking_${held.id}`,
+          amount: 300,
+          currency: 'GMD',
+          payment_intent_id: `pi_booking_${held.id}`,
+          metadata: { client_reference: held.id },
+          status: 'completed',
+        },
+      };
+      const raw = Buffer.from(JSON.stringify(event));
+      await http()
+        .post('/v1/payments/modem/webhook')
+        .set('Content-Type', 'application/json')
+        .set('x-modem-signature', signModemWebhook(raw, MODEM_SECRET))
+        .send(event)
+        .expect(200);
+
+      const confirmed = await prisma.booking.findUniqueOrThrow({
+        where: { id: held.id },
+      });
+      expect(confirmed.status).toBe('CONFIRMED');
+      expect(confirmed.paidAt).toBeInstanceOf(Date);
+    });
+
+    it('releases the time when the hold runs out unpaid', async () => {
+      const bookings = app.get(BookingsService);
+      const held = await bookings.book({
+        businessId,
+        customerId: await customerId(lamin),
+        serviceId: haircutId,
+        startsAt: `${day}T11:00`,
+      });
+      expect(held.status).toBe('PENDING_PAYMENT');
+
+      await prisma.payment.update({
+        where: { bookingId: held.id },
+        data: { expiresAt: new Date(Date.now() - 60_000) },
+      });
+      await app.get(PaymentsService).expireDuePayments();
+
+      const released = await prisma.booking.findUniqueOrThrow({
+        where: { id: held.id },
+        include: { payment: true },
+      });
+      expect(released.status).toBe('CANCELLED');
+      expect(released.payment?.status).toBe('EXPIRED');
+
+      // The time is free again.
+      const slots = await bookings.availability(businessId, haircutId, day);
+      expect(slots.slots).toContain('11:00');
     });
   });
 });

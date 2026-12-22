@@ -123,6 +123,11 @@ export class UpdateBookingSettingsDto {
   @Type(() => OpeningDayDto)
   hours?: OpeningDayDto[];
 
+  /** Bookings are only confirmed once paid in full. */
+  @IsOptional()
+  @IsBoolean()
+  requiresPayment?: boolean;
+
   @IsOptional()
   @IsBoolean()
   homeServiceEnabled?: boolean;

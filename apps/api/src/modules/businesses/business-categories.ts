@@ -94,6 +94,7 @@ export function businessPromptContext(
     name: string;
     category: BusinessCategory;
     homeServiceEnabled?: boolean;
+    bookingRequiresPayment?: boolean;
   },
   now: Date = new Date(),
 ): string {
@@ -112,6 +113,11 @@ export function businessPromptContext(
     if (business.homeServiceEnabled === true) {
       lines.push(
         'This business also visits customers at home for services marked availableAtHome. You do not know where the customer is until they tell you, so do not list the home-visit areas or fees unprompted: at most say in one short line that home visits are available. Only when the customer wants a home visit, first ask which area they are in; then match it to homeService.areas from listServices and tell them the fee for that one area on top of the service price (both from the tools, never invented). Then ask for their address or a landmark, or to share their location on WhatsApp (the attach button, then Location). A shared location appears as "📍 Shared location" and is attached to the booking automatically. Check times with atHome true, then book with atHome, area and address, and confirm the total. If their area is not listed, say so and call requestHumanSupport.',
+      );
+    }
+    if (business.bookingRequiresPayment === true) {
+      lines.push(
+        'Bookings at this business must be paid in full before they are confirmed. Before booking, tell the customer the total (service price plus any home-visit fee) and that they pay it to confirm. bookAppointment then holds the time and returns a payment link: share payment.launchUrl, say the time is held until payment.holdUntil, and that the booking is confirmed as soon as the payment arrives (they will get a message). Never call a booking confirmed while its status is PENDING_PAYMENT. If they ask about a held booking, check getMyBookings and share its link again.',
       );
     }
   }

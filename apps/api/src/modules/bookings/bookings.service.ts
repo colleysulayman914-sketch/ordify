@@ -11,6 +11,7 @@ import {
 } from '../../generated/prisma/client';
 import { newId } from '../../common/ids';
 import { PrismaService } from '../../common/prisma';
+import { PaymentsService } from '../payments/payments.service';
 import { WhatsAppClient } from '../whatsapp/whatsapp.client';
 import {
   SLOT_PROBLEM_MESSAGES,
@@ -38,6 +39,12 @@ import type {
   UpdateBookingSettingsDto,
   UpdateServiceDto,
 } from './dto/bookings.dto';
+
+/** Bookings that take a chair: confirmed, or held while awaiting payment. */
+const ACTIVE_BOOKING_STATUSES: BookingStatus[] = [
+  BookingStatus.CONFIRMED,
+  BookingStatus.PENDING_PAYMENT,
+];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Longest travel time a shop can set; widens the day's booking lookup. */
@@ -68,6 +75,7 @@ export class BookingsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly whatsapp: WhatsAppClient,
+    private readonly payments: PaymentsService,
   ) {}
 
   // ─── Services ──────────────────────────────────────────────────────────
@@ -150,6 +158,7 @@ export class BookingsService {
         where: { id: businessId },
         select: {
           bookingCapacity: true,
+          bookingRequiresPayment: true,
           homeServiceEnabled: true,
           homeServiceTravelMinutes: true,
           homeServiceAreas: true,
@@ -161,6 +170,7 @@ export class BookingsService {
     const byDay = new Map(hours.map((h) => [h.weekday, h]));
     return {
       capacity: business.bookingCapacity,
+      requiresPayment: business.bookingRequiresPayment,
       homeService: {
         enabled: business.homeServiceEnabled,
         travelMinutes: business.homeServiceTravelMinutes,
@@ -220,6 +230,9 @@ export class BookingsService {
 
     const businessData: Prisma.BusinessUpdateInput = {
       ...(dto.capacity !== undefined ? { bookingCapacity: dto.capacity } : {}),
+      ...(dto.requiresPayment !== undefined
+        ? { bookingRequiresPayment: dto.requiresPayment }
+        : {}),
       ...(dto.homeServiceEnabled !== undefined
         ? { homeServiceEnabled: dto.homeServiceEnabled }
         : {}),
@@ -326,7 +339,13 @@ export class BookingsService {
           })
         : null;
 
-    return this.prisma.$transaction(async (tx) => {
+    const settings = await this.prisma.business.findUnique({
+      where: { id: input.businessId },
+      select: { bookingRequiresPayment: true },
+    });
+    const requiresPayment = settings?.bookingRequiresPayment ?? false;
+
+    const booking = await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${input.businessId}))`;
       const { hours, capacity, existing } = await this.dayContext(
         tx,
@@ -358,6 +377,10 @@ export class BookingsService {
           priceCents: service.priceCents,
           currency: service.currency,
           note: input.note?.trim().slice(0, 500) || null,
+          // Shops that require it hold the time until it is paid in full.
+          status: requiresPayment
+            ? BookingStatus.PENDING_PAYMENT
+            : BookingStatus.CONFIRMED,
           ...(home !== null
             ? {
                 atHome: true,
@@ -374,18 +397,31 @@ export class BookingsService {
       });
       return { ...booking, service };
     });
+
+    if (!requiresPayment) return { ...booking, payment: null };
+    try {
+      const payment = await this.payments.createForBooking(booking);
+      return { ...booking, payment };
+    } catch (error) {
+      // No way to pay means no hold: give the time back.
+      await this.prisma.booking.update({
+        where: { id: booking.id },
+        data: { status: BookingStatus.CANCELLED },
+      });
+      throw error;
+    }
   }
 
-  /** This customer's upcoming confirmed bookings. */
+  /** This customer's upcoming bookings: confirmed, or held awaiting payment. */
   customerBookings(businessId: string, customerId: string, now = new Date()) {
     return this.prisma.booking.findMany({
       where: {
         businessId,
         customerId,
-        status: BookingStatus.CONFIRMED,
+        status: { in: ACTIVE_BOOKING_STATUSES },
         endsAt: { gt: now },
       },
-      include: { service: true },
+      include: { service: true, payment: true },
       orderBy: { startsAt: 'asc' },
     });
   }
@@ -432,6 +468,9 @@ export class BookingsService {
     });
     if (booking === null) throw new NotFoundException('Booking not found.');
     if (booking.status === BookingStatus.CANCELLED) return booking;
+    if (booking.status === BookingStatus.PENDING_PAYMENT) {
+      await this.payments.cancelForBooking(booking.id);
+    }
 
     const updated = await this.prisma.booking.update({
       where: { id: bookingId },
@@ -477,7 +516,7 @@ export class BookingsService {
       db.booking.findMany({
         where: {
           businessId,
-          status: BookingStatus.CONFIRMED,
+          status: { in: ACTIVE_BOOKING_STATUSES },
           // Widened so a home visit's travel time spilling into this day counts.
           startsAt: {
             lt: new Date(day.getTime() + DAY_MS + MAX_TRAVEL_MINUTES * 60_000),
