@@ -11,6 +11,8 @@ import { ConflictError } from '../../common/errors';
 import {
   BookingStatus,
   ChargeAttempt,
+  MessageDirection,
+  MessageType,
   OrderStatus,
   PaymentProvider,
   PaymentSessionStatus,
@@ -31,6 +33,7 @@ import {
   ModemClient,
 } from './modem.client';
 import {
+  callbackSigningKey,
   centsToDalasis,
   modemAmountMatches,
   verifyModemSignature,
@@ -76,7 +79,7 @@ const BOOKING_PAYMENT_INCLUDE = {
   include: {
     service: { select: { name: true } },
     customer: { select: { phone: true } },
-    business: { select: { name: true, whatsappPhoneNumberId: true } },
+    business: { select: { id: true, name: true, whatsappPhoneNumberId: true } },
   },
 } as const;
 
@@ -85,7 +88,7 @@ type BookingForPayment = {
   startsAt: Date;
   service: { name: string };
   customer: { phone: string | null };
-  business: { name: string; whatsappPhoneNumberId: string | null };
+  business: { id: string; name: string; whatsappPhoneNumberId: string | null };
 };
 
 /** "Thu 24 Dec, 16:00" in Gambia time, for the payment page. */
@@ -97,6 +100,22 @@ const CHECKOUT_WHEN = new Intl.DateTimeFormat('en-GB', {
   minute: '2-digit',
   timeZone: 'Africa/Banjul',
 });
+
+/** "16:18" in Gambia time. */
+const HOLD_TIME = new Intl.DateTimeFormat('en-GB', {
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: 'Africa/Banjul',
+});
+
+/** "D400" or "D12.50". */
+function dalasiText(cents: number): string {
+  const value = cents / 100;
+  return `D${Number.isInteger(value) ? value : value.toFixed(2)}`;
+}
+
+/** Ask Modem Pay about an open charge at most this often per payment. */
+const MODEM_SYNC_INTERVAL_MS = 8_000;
 
 const TERMINAL_PAYMENT_STATUSES: PaymentSessionStatus[] = [
   PaymentSessionStatus.EXPIRED,
@@ -127,8 +146,16 @@ export class PaymentsService {
     rawBody: Buffer,
     signatureHeader: string | undefined,
   ): void {
-    const secret = this.config.MODEM_WEBHOOK_SECRET;
-    if (secret === undefined || secret.length === 0) {
+    // Account webhooks are signed with the webhook secret; per-payment
+    // callbacks (callback_url) with sha256 of our secret key.
+    const keys = [
+      this.config.MODEM_WEBHOOK_SECRET,
+      this.config.MODEM_SECRET_KEY !== undefined &&
+      this.config.MODEM_SECRET_KEY.length > 0
+        ? callbackSigningKey(this.config.MODEM_SECRET_KEY)
+        : undefined,
+    ].filter((key): key is string => key !== undefined && key.length > 0);
+    if (keys.length === 0) {
       throw new ServiceUnavailableException(
         'MODEM_WEBHOOK_SECRET is not configured.',
       );
@@ -136,7 +163,9 @@ export class PaymentsService {
     if (rawBody.length === 0) {
       throw new BadRequestException('Missing raw request body.');
     }
-    if (!verifyModemSignature(rawBody, signatureHeader, secret)) {
+    if (
+      !keys.some((key) => verifyModemSignature(rawBody, signatureHeader, key))
+    ) {
       throw new BadRequestException('Invalid Modem Pay signature.');
     }
   }
@@ -252,6 +281,8 @@ export class PaymentsService {
   }
 
   async getPublicCheckout(paymentId: string): Promise<PublicCheckoutView> {
+    // While the customer watches the page, ask Modem Pay how it went.
+    await this.syncWithModem(paymentId);
     const payment = await this.prisma.payment.findUnique({
       where: { id: paymentId },
       include: {
@@ -338,6 +369,9 @@ export class PaymentsService {
         network,
         accountNumber,
         clientReference: payment.clientReference,
+        // Back to our page afterwards, which shows paid or failed.
+        returnUrl: this.checkoutUrl(payment.id),
+        callbackUrl: this.callbackUrl(),
       });
       const updated = await this.prisma.payment.update({
         where: { id: payment.id },
@@ -345,6 +379,7 @@ export class PaymentsService {
           sessionId: intent.paymentIntentId,
           chargeState: ChargeAttempt.CHARGED,
           checkoutUrl: intent.paymentLink,
+          intentSecret: intent.intentSecret,
           ...(intent.expiresAt !== null
             ? { expiresAt: new Date(intent.expiresAt) }
             : {}),
@@ -394,6 +429,123 @@ export class PaymentsService {
       }
       return this.toPublicCheckout(current);
     }
+  }
+
+  /** When each open charge was last checked with Modem Pay (this instance). */
+  private readonly lastModemSync = new Map<string, number>();
+
+  /**
+   * Ask Modem Pay where a sent charge stands and apply the answer as if its
+   * webhook had arrived. Covers webhooks that are late, lost or not set up.
+   */
+  private async syncWithModem(paymentId: string, force = false): Promise<void> {
+    const payment = await this.prisma.payment.findUnique({
+      where: { id: paymentId },
+    });
+    if (
+      payment === null ||
+      payment.status !== PaymentSessionStatus.PENDING ||
+      payment.chargeState !== ChargeAttempt.CHARGED ||
+      payment.intentSecret === null ||
+      payment.sessionId === null
+    ) {
+      return;
+    }
+    const now = Date.now();
+    const last = this.lastModemSync.get(payment.id) ?? 0;
+    if (!force && now - last < MODEM_SYNC_INTERVAL_MS) return;
+    this.lastModemSync.set(payment.id, now);
+    if (this.lastModemSync.size > 1000) this.lastModemSync.clear();
+
+    const result = await this.modem.verifyIntent(payment.intentSecret);
+    if (result === null) return;
+    const base = {
+      payment_intent_id: payment.sessionId,
+      metadata: { client_reference: payment.clientReference },
+    };
+    try {
+      if (result.status === 'successful' || result.status === 'completed') {
+        await this.handleWebhookPayload({
+          event: 'charge.succeeded',
+          payload: {
+            ...base,
+            id: result.transactionId ?? `verify-${payment.sessionId}`,
+            amount: result.amount ?? centsToDalasis(payment.amountCents),
+            currency: result.currency ?? payment.currency,
+          },
+        });
+      } else if (
+        result.status === 'failed' ||
+        result.status === 'cancelled' ||
+        result.status === 'expired'
+      ) {
+        await this.handleWebhookPayload({
+          event: 'charge.failed',
+          payload: base,
+        });
+      }
+    } catch (error) {
+      this.logger.warn(
+        {
+          paymentId: payment.id,
+          status: result.status,
+          err: error instanceof Error ? error.message : String(error),
+        },
+        'Could not apply the Modem Pay result',
+      );
+    }
+  }
+
+  /**
+   * The customer wants to pay another way (other wallet or number, or the
+   * first attempt stalled). Cancel the open attempt at Modem Pay first so it
+   * can't be paid as well, then let them start a new one.
+   */
+  async restartCharge(paymentId: string): Promise<PublicCheckoutView> {
+    const payment = await this.prisma.payment.findUnique({
+      where: { id: paymentId },
+    });
+    if (payment === null) {
+      throw new NotFoundException('Checkout not found.');
+    }
+    if (
+      payment.status === PaymentSessionStatus.PENDING &&
+      payment.chargeState === ChargeAttempt.CHARGED
+    ) {
+      // It may have been paid a moment ago.
+      await this.syncWithModem(payment.id, true);
+      const current = await this.prisma.payment.findUnique({
+        where: { id: payment.id },
+      });
+      if (
+        current !== null &&
+        current.status === PaymentSessionStatus.PENDING &&
+        current.chargeState === ChargeAttempt.CHARGED
+      ) {
+        if (
+          current.sessionId !== null &&
+          !(await this.modem.cancelIntent(current.sessionId))
+        ) {
+          throw new ServiceUnavailableException(
+            'We could not stop the previous attempt. Wait a minute and try again.',
+          );
+        }
+        await this.prisma.payment.updateMany({
+          where: {
+            id: current.id,
+            status: PaymentSessionStatus.PENDING,
+            chargeState: ChargeAttempt.CHARGED,
+          },
+          data: {
+            chargeState: ChargeAttempt.IDLE,
+            sessionId: null,
+            checkoutUrl: null,
+            intentSecret: null,
+          },
+        });
+      }
+    }
+    return this.getPublicCheckout(paymentId);
   }
 
   async handleWebhookPayload(event: ModemWebhookEvent): Promise<void> {
@@ -626,7 +778,12 @@ export class PaymentsService {
 
     // A service booking: confirm it now that it is paid in full.
     if (payment.booking !== null && payment.booking !== undefined) {
-      await this.settleBookingPayment(payment.id, payment.booking, chargeId);
+      await this.settleBookingPayment(
+        payment.id,
+        payment.booking,
+        chargeId,
+        payment.amountCents,
+      );
       return;
     }
 
@@ -681,7 +838,7 @@ export class PaymentsService {
       await this.notifyCustomer({
         business: payment.order.business,
         customerPhone: payment.order.customer.phone,
-        body: `Payment received. Your order ${orderPayment.orderId} is confirmed. Thank you for shopping with us.`,
+        body: `Thank you, we have received your payment of ${dalasiText(orderPayment.amountCents)}. Your order is confirmed and we are getting it ready.`,
       });
     }
   }
@@ -749,6 +906,7 @@ export class PaymentsService {
     paymentId: string,
     booking: BookingForPayment,
     chargeId: string,
+    amountCents: number,
   ): Promise<void> {
     // Set inside the transaction callback, so widen it for the checks after.
     let outcome = 'none' as 'confirmed' | 'late' | 'none';
@@ -783,12 +941,12 @@ export class PaymentsService {
       if (late.count > 0) outcome = 'late';
     });
 
-    const when = formatDateTime(booking.startsAt).replace('T', ' at ');
+    const when = CHECKOUT_WHEN.format(booking.startsAt);
     if (outcome === 'confirmed') {
       await this.notifyCustomer({
         business: booking.business,
         customerPhone: booking.customer.phone,
-        body: `Payment received. Your ${booking.service.name} booking on ${when} is confirmed. Thank you.`,
+        body: `Thank you, we have received your payment of ${dalasiText(amountCents)}. Your ${booking.service.name} on ${when} is confirmed. See you then.`,
       });
     } else if (outcome === 'late') {
       this.logger.error(
@@ -798,7 +956,7 @@ export class PaymentsService {
       await this.notifyCustomer({
         business: booking.business,
         customerPhone: booking.customer.phone,
-        body: `We received your payment, but the time held for your ${booking.service.name} booking on ${when} had already run out. Someone from ${booking.business.name} will contact you to arrange a new time or a refund.`,
+        body: `We have received your payment of ${dalasiText(amountCents)}, but the time held for your ${booking.service.name} on ${when} had already run out. Someone from ${booking.business.name} will contact you to arrange a new time or a refund.`,
       });
     }
   }
@@ -826,6 +984,10 @@ export class PaymentsService {
             : { id: '00000000-0000-0000-0000-000000000000' },
     });
     if (payment === null || payment.status !== PaymentSessionStatus.PENDING) {
+      return;
+    }
+    // An attempt the customer already replaced (e.g. we cancelled it).
+    if (sessionId !== undefined && payment.sessionId !== sessionId) {
       return;
     }
 
@@ -867,7 +1029,7 @@ export class PaymentsService {
         await this.notifyCustomer({
           business: booking.business,
           customerPhone: booking.customer.phone,
-          body: `Payment did not go through. Your ${booking.service.name} time is still held for now. Open your payment link to try again.`,
+          body: `Your payment of ${dalasiText(payment.amountCents)} did not go through. This can happen when the wallet does not have enough balance. Your ${booking.service.name} on ${CHECKOUT_WHEN.format(booking.startsAt)} is still held until ${HOLD_TIME.format(payment.expiresAt)}. You can try again here: ${payment.launchUrl ?? this.checkoutUrl(payment.id)}`,
         });
       }
       return;
@@ -884,7 +1046,7 @@ export class PaymentsService {
       await this.notifyCustomer({
         business: order.business,
         customerPhone: order.customer.phone,
-        body: `Payment did not go through. Your order is still waiting. Open your checkout link to try again, or wait for it to expire.`,
+        body: `Your payment of ${dalasiText(payment.amountCents)} did not go through. This can happen when the wallet does not have enough balance. Your order is still waiting until ${HOLD_TIME.format(payment.expiresAt)}. You can try again here: ${payment.launchUrl ?? this.checkoutUrl(payment.id)}`,
       });
     }
   }
@@ -1167,6 +1329,13 @@ export class PaymentsService {
     return `${base}/pay/${paymentId}`;
   }
 
+  /** Our webhook, given to Modem Pay on each charge. Needs the public API address. */
+  private callbackUrl(): string | undefined {
+    const base = this.config.RENDER_EXTERNAL_URL;
+    if (base === undefined || base.length === 0) return undefined;
+    return `${base.replace(/\/$/, '')}/v1/payments/modem/webhook`;
+  }
+
   private async notifyPaymentLink(input: {
     business: { whatsappPhoneNumberId: string | null } | null;
     customerPhone: string | undefined | null;
@@ -1195,7 +1364,8 @@ export class PaymentsService {
   }
 
   private async notifyCustomer(input: {
-    business: { whatsappPhoneNumberId: string | null } | null | undefined;
+    business:
+      { id?: string; whatsappPhoneNumberId: string | null } | null | undefined;
     customerPhone: string | undefined | null;
     body: string;
   }): Promise<void> {
@@ -1216,17 +1386,67 @@ export class PaymentsService {
     }
 
     try {
-      await this.whatsapp.sendText({
+      const sent = await this.whatsapp.sendText({
         phoneNumberId,
         to: phone.replace(/\D/g, ''),
         body: input.body,
       });
+      const businessId = input.business?.id;
+      if (businessId !== undefined) {
+        await this.recordInChat(
+          businessId,
+          phone,
+          input.body,
+          sent.waMessageId,
+        );
+      }
     } catch (error) {
       this.logger.warn(
         {
           err: error instanceof Error ? error.message : String(error),
         },
         'Failed to send WhatsApp payment notification',
+      );
+    }
+  }
+
+  /**
+   * Save a payment message in the customer's chat, so the dashboard inbox
+   * shows it and the assistant knows about it in later replies.
+   */
+  private async recordInChat(
+    businessId: string,
+    phone: string,
+    body: string,
+    waMessageId: string,
+  ): Promise<void> {
+    try {
+      const customer = await this.prisma.customer.findUnique({
+        where: { phone },
+        select: { id: true },
+      });
+      if (customer === null) return;
+      const conversation = await this.prisma.conversation.findFirst({
+        where: { businessId, customerId: customer.id },
+        orderBy: { updatedAt: 'desc' },
+        select: { id: true },
+      });
+      if (conversation === null) return;
+      await this.prisma.message.create({
+        data: {
+          id: newId(),
+          conversationId: conversation.id,
+          direction: MessageDirection.OUTBOUND,
+          waMessageId,
+          type: MessageType.TEXT,
+          body,
+          rawPayload: { payment: true },
+        },
+      });
+    } catch (error) {
+      this.logger.warn(
+        { err: error instanceof Error ? error.message : String(error) },
+        'Could not save the payment message in the chat',
       );
     }
   }

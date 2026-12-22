@@ -23,6 +23,10 @@ export type ModemChargeInput = {
   network: ModemNetwork;
   accountNumber: string;
   clientReference: string;
+  /** Where Modem Pay sends the customer afterwards (our /pay page). */
+  returnUrl?: string;
+  /** This payment's events go here, signed with our secret key. */
+  callbackUrl?: string;
 };
 
 export type ModemChargeResult = {
@@ -30,6 +34,17 @@ export type ModemChargeResult = {
   expiresAt: string | null;
   /** Modem Pay says to always send the customer here, whatever the network. */
   paymentLink: string | null;
+  /** Lets us ask Modem Pay for the result (verify). */
+  intentSecret: string | null;
+};
+
+/** What Modem Pay says about a sent charge, when we ask. */
+export type ModemIntentResult = {
+  /** requires_payment_method, processing, successful, failed, cancelled, expired */
+  status: string;
+  amount: number | string | undefined;
+  currency: string | undefined;
+  transactionId: string | undefined;
 };
 
 export type ModemWebhookEvent = {
