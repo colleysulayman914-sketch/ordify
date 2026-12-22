@@ -363,7 +363,7 @@ export class SubscriptionsService {
           },
         });
         throw new BadRequestException(
-          'Mobile money rejected that number. Check the network and the 9-digit account number.',
+          'Mobile money rejected that number. Check the network and the number (7 digits, without +220).',
         );
       }
 

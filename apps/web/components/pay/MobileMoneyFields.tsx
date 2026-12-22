@@ -2,6 +2,21 @@
 
 export const MOBILE_MONEY_ACCOUNT_LENGTH = 9;
 
+/** Gambian numbers are 7 digits; Modem Pay also takes 9. */
+export function isMobileMoneyNumber(value: string): boolean {
+  return /^(\d{7}|\d{9})$/.test(value);
+}
+
+/** Digits only, dropping a typed or pasted +220. */
+export function cleanMobileMoneyNumber(value: string): string {
+  let digits = value.replace(/\D/g, '');
+  if (digits.startsWith('00220')) digits = digits.slice(5);
+  else if (digits.startsWith('220') && digits.length > MOBILE_MONEY_ACCOUNT_LENGTH) {
+    digits = digits.slice(3);
+  }
+  return digits.slice(0, MOBILE_MONEY_ACCOUNT_LENGTH);
+}
+
 export const MOBILE_MONEY_NETWORKS = [
   { value: 'wave', label: 'Wave' },
   { value: 'afrimoney', label: 'AfriMoney' },
@@ -43,17 +58,12 @@ export function MobileMoneyFields({
         <input
           inputMode="numeric"
           autoComplete="off"
-          maxLength={MOBILE_MONEY_ACCOUNT_LENGTH}
-          pattern="\d{9}"
-          placeholder="9 digits"
+          maxLength={14}
+          placeholder="7 digits"
           value={accountNumber}
           disabled={disabled}
           onChange={(event) =>
-            onAccountNumber(
-              event.target.value
-                .replace(/\D/g, '')
-                .slice(0, MOBILE_MONEY_ACCOUNT_LENGTH),
-            )
+            onAccountNumber(cleanMobileMoneyNumber(event.target.value))
           }
         />
       </label>

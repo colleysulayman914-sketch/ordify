@@ -20,7 +20,7 @@ export class SubscriptionCheckoutDto {
     typeof value === 'string' ? normalizeModemAccountNumber(value) : value,
   )
   @Matches(MODEM_ACCOUNT_NUMBER, {
-    message: 'Enter the 9-digit mobile money account number.',
+    message: 'Enter the mobile money number: 7 digits, without +220.',
   })
   accountNumber!: string;
 }

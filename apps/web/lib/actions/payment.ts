@@ -10,6 +10,10 @@ export type PublicCheckout = {
   chargeState: string;
   expiresAt: string;
   confirming: boolean;
+  /** Modem Pay's page where the customer finishes paying (Wave, APS, ...). */
+  checkoutUrl: string | null;
+  businessName?: string;
+  purpose?: string;
 };
 
 export type ChargeResult =

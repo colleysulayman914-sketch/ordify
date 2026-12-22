@@ -105,6 +105,42 @@ describe('PaymentsService charge safety', () => {
     expect(modem.createDirectCharge).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps Modem Pay's payment page and shows it while the charge is open", async () => {
+    const link = 'https://checkout.modempay.com/pay/abc';
+    prisma.payment.findUnique.mockResolvedValueOnce(idle);
+    prisma.payment.updateMany.mockResolvedValue({ count: 1 });
+    modem.createDirectCharge.mockResolvedValue({
+      paymentIntentId: 'mpi-2',
+      expiresAt: null,
+      paymentLink: link,
+    });
+    prisma.payment.update.mockImplementation(async ({ data }) => ({
+      ...idle,
+      ...data,
+    }));
+
+    const sent = await service.chargePayment('pay-1', 'wave', '7654321');
+    expect(prisma.payment.update.mock.calls[0][0].data.checkoutUrl).toBe(link);
+    expect(sent.checkoutUrl).toBe(link);
+
+    // Once paid (or back to idle after a failure) the link is no longer offered.
+    prisma.payment.findUnique.mockResolvedValueOnce({
+      ...idle,
+      status: PaymentSessionStatus.PAID,
+      chargeState: ChargeAttempt.CHARGED,
+      checkoutUrl: link,
+      business: { name: 'Shop' },
+      booking: null,
+      order: { _count: { items: 2 } },
+    });
+    const paid = await service.getPublicCheckout('pay-1');
+    expect(paid.checkoutUrl).toBeNull();
+    expect(paid).toMatchObject({
+      businessName: 'Shop',
+      purpose: 'Order of 2 items',
+    });
+  });
+
   it('does not charge again after a network timeout', async () => {
     prisma.payment.findUnique
       .mockResolvedValueOnce(idle)
