@@ -68,6 +68,11 @@ describe('business categories', () => {
     expect(prompt).toContain('Do not use emojis');
     expect(prompt).toContain('one item per line starting with "- "');
     expect(prompt).toContain('Only talk about what this shop sells and offers');
+    // Home visits: ask where the customer is before quoting an area fee.
+    expect(prompt).toContain(
+      'do not list the home-visit areas or fees unprompted',
+    );
+    expect(prompt).toContain('first ask which area they are in');
     // The instructions themselves model the style: no emojis in them.
     // (The 📍 marker names how shared locations arrive, not how to reply.)
     const withoutLocationMarker = prompt.replaceAll('📍', '');
