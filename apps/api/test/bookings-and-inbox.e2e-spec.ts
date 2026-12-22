@@ -583,6 +583,10 @@ describe('Bookings and staff inbox (e2e)', () => {
     });
 
     it('sends repeat cancellers to the shop', async () => {
+      // A day with nothing booked yet; the shop opens 09:00-12:00.
+      const free = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000)
+        .toISOString()
+        .slice(0, 10);
       await http()
         .put(`/v1/businesses/${businessId}/booking-settings`)
         .set(auth)
@@ -590,12 +594,12 @@ describe('Bookings and staff inbox (e2e)', () => {
         .expect(200);
       const binta = await newCustomer(`2206${stamp}`);
       const bookings = app.get(BookingsService);
-      for (const time of ['13:00', '14:00', '15:00']) {
+      for (const time of ['09:00', '10:00', '11:00']) {
         const booking = await bookings.book({
           businessId,
           customerId: binta.id,
           serviceId: haircutId,
-          startsAt: `${day}T${time}`,
+          startsAt: `${free}T${time}`,
         });
         await bookings.cancel(businessId, booking.id, {
           customerId: binta.id,
@@ -606,7 +610,7 @@ describe('Bookings and staff inbox (e2e)', () => {
           businessId,
           customerId: binta.id,
           serviceId: haircutId,
-          startsAt: `${day}T16:00`,
+          startsAt: `${free}T09:00`,
         }),
       ).rejects.toThrow('have to be arranged by the shop');
 

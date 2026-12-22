@@ -549,7 +549,7 @@ export class WhatsAppService {
         conversationId: input.conversationId,
         direction: MessageDirection.OUTBOUND,
         createdAt: { gte: new Date(Date.now() - input.limit.windowMs) },
-        rawPayload: { path: ['messageLimit'], equals: input.limit.key },
+        body: input.limit.notice,
       },
       select: { id: true },
     });
