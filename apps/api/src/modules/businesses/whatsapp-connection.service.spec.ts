@@ -5,6 +5,8 @@ import {
   type Business,
 } from '../../generated/prisma/client';
 import type { PrismaService } from '../../common/prisma';
+import type { TwilioWhatsAppClient } from '../whatsapp/twilio.client';
+import type { VonageWhatsAppClient } from '../whatsapp/vonage.client';
 import type { WhatsAppOnboardingClient } from '../whatsapp/whatsapp-onboarding.client';
 import { WhatsAppConnectionService } from './whatsapp-connection.service';
 
@@ -25,7 +27,11 @@ function makeBusiness(overrides: Partial<Business> = {}): Business {
   } as Business;
 }
 
-function setup(initial: Business) {
+function setup(
+  initial: Business,
+  sandboxId: string | null = null,
+  vonageId: string | null = null,
+) {
   let row = initial;
   const prisma = {
     business: {
@@ -48,12 +54,91 @@ function setup(initial: Business) {
       .fn()
       .mockResolvedValue({ nameStatus: 'PENDING_REVIEW' }),
   };
+  const twilio = { numberId: jest.fn(() => sandboxId) };
+  const vonage = { numberId: jest.fn(() => vonageId) };
   const service = new WhatsAppConnectionService(
     prisma as unknown as PrismaService,
     onboarding as unknown as WhatsAppOnboardingClient,
+    twilio as unknown as TwilioWhatsAppClient,
+    vonage as unknown as VonageWhatsAppClient,
   );
   return { service, prisma, onboarding, current: () => row };
 }
+
+describe('WhatsAppConnectionService · WhatsApp sandbox', () => {
+  const SANDBOX = 'twilio:+14155238886';
+
+  it('connects the shop to the sandbox and back', async () => {
+    const { service, onboarding, current } = setup(makeBusiness(), SANDBOX);
+
+    const on = await service.useSandbox('b1');
+    expect(on.status).toBe(WhatsAppConnectionStatus.CONNECTED);
+    expect(on.sandbox).toEqual({
+      available: true,
+      inUse: true,
+      provider: 'twilio',
+      number: '+14155238886',
+    });
+    // No Meta lookup for a sandbox shop.
+    await service.get('b1');
+    expect(onboarding.getPhoneNumber).not.toHaveBeenCalled();
+
+    const off = await service.stopSandbox('b1');
+    expect(off.status).toBe(WhatsAppConnectionStatus.NOT_STARTED);
+    expect(current().whatsappPhoneNumberId).toBeNull();
+    expect(off.sandbox.inUse).toBe(false);
+  });
+
+  it('prefers Vonage when both sandboxes are set up', async () => {
+    const { service, current } = setup(
+      makeBusiness(),
+      SANDBOX,
+      'vonage:+14157386102',
+    );
+    const on = await service.useSandbox('b1');
+    expect(current().whatsappPhoneNumberId).toBe('vonage:+14157386102');
+    expect(on.sandbox).toMatchObject({
+      provider: 'vonage',
+      number: '+14157386102',
+    });
+  });
+
+  it('refuses when no sandbox is configured', async () => {
+    const { service } = setup(makeBusiness());
+    await expect(service.useSandbox('b1')).rejects.toThrow(
+      'No WhatsApp sandbox is set up',
+    );
+  });
+
+  it('never replaces a real Meta connection', async () => {
+    const { service } = setup(
+      makeBusiness({
+        whatsappPhoneNumberId: 'pn-1',
+        whatsappStatus: WhatsAppConnectionStatus.CONNECTED,
+      }),
+      SANDBOX,
+    );
+    await expect(service.useSandbox('b1')).rejects.toThrow(
+      'already connected',
+    );
+    await expect(service.stopSandbox('b1')).resolves.toMatchObject({
+      phoneNumberId: 'pn-1',
+    });
+  });
+
+  it('tells the owner when another shop has the sandbox', async () => {
+    const { service, prisma } = setup(makeBusiness(), SANDBOX);
+    prisma.business.update.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError('Unique constraint', {
+        code: 'P2002',
+        clientVersion: 'test',
+      }),
+    );
+    await expect(service.useSandbox('b1')).rejects.toThrow(
+      'Another shop is already using the WhatsApp sandbox',
+    );
+  });
+});
 
 describe('WhatsAppConnectionService', () => {
   it('adds the number, sends a code, then verifies and registers it', async () => {

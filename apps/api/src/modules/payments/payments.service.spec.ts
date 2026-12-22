@@ -44,7 +44,7 @@ describe('PaymentsService webhook and expire hardening', () => {
     createDirectCharge: jest.fn(),
   };
 
-  const whatsapp = { sendText: jest.fn() };
+  const whatsapp = { sendText: jest.fn(), canSend: jest.fn(() => true) };
 
   let service: PaymentsService;
 

@@ -78,6 +78,48 @@ export const envSchema = z
       z.string().regex(/^\d{6}$/, 'WHATSAPP_TWO_STEP_PIN must be 6 digits'),
     ),
 
+    // Twilio WhatsApp (e.g. the sandbox), an alternative to our own Meta app.
+    // TWILIO_AUTH_TOKEN=test-mock-token skips Twilio HTTP calls (local / CI).
+    TWILIO_ACCOUNT_SID: optionalText,
+    TWILIO_AUTH_TOKEN: optionalText,
+    // The Twilio WhatsApp number, e.g. +14155238886 for the sandbox.
+    TWILIO_WHATSAPP_NUMBER: optionalWith(
+      z
+        .string()
+        .regex(
+          /^\+?\d{6,15}$/,
+          'TWILIO_WHATSAPP_NUMBER must look like +14155238886',
+        ),
+    ),
+    // The exact webhook URL set in Twilio, when it differs from the URL the
+    // request reaches us on (used to check Twilio's signature).
+    TWILIO_WEBHOOK_URL: optionalWith(z.url()),
+
+    // Vonage Messages API (e.g. its free WhatsApp sandbox), another
+    // alternative to our own Meta app. When both are set, the dashboard's
+    // sandbox button uses Vonage. VONAGE_API_SECRET=test-mock-token skips
+    // Vonage HTTP calls (local / CI).
+    VONAGE_API_KEY: optionalText,
+    VONAGE_API_SECRET: optionalText,
+    // The sandbox's WhatsApp "from" number from the Vonage dashboard.
+    VONAGE_WHATSAPP_NUMBER: optionalWith(
+      z
+        .string()
+        .regex(
+          /^\+?\d{6,15}$/,
+          'VONAGE_WHATSAPP_NUMBER must look like 14157386102',
+        ),
+    ),
+    // Secret added to the inbound webhook URL (?token=...), so only Vonage
+    // (which we gave the URL to) can post messages to us.
+    VONAGE_WEBHOOK_TOKEN: optionalWith(
+      z.string().min(16, 'VONAGE_WEBHOOK_TOKEN must be at least 16 characters'),
+    ),
+    // Sandbox by default; https://api.nexmo.com/v1/messages for production.
+    VONAGE_MESSAGES_URL: z
+      .url()
+      .default('https://messages-sandbox.nexmo.com/v1/messages'),
+
     // AI — mock by default; set AI_PROVIDER=anthropic + ANTHROPIC_API_KEY for Claude.
     AI_PROVIDER: z.enum(['mock', 'anthropic']).default('mock'),
     AI_MAX_TOOL_ROUNDS: z.coerce.number().int().positive().default(5),

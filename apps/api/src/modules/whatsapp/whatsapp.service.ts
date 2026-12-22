@@ -21,6 +21,16 @@ import { CustomersService } from '../customers/customers.service';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import { WhatsAppClient } from './whatsapp.client';
 import {
+  twilioNumberId,
+  verifyTwilioSignature,
+  type TwilioInboundParams,
+} from './twilio';
+import {
+  vonageNumberId,
+  vonageTokenMatches,
+  type VonageInboundMessage,
+} from './vonage';
+import {
   normalizeWhatsAppPhone,
   verifyWhatsAppSignature,
 } from './whatsapp.signature';
@@ -116,6 +126,171 @@ export class WhatsAppService {
           });
         }
       }
+    }
+  }
+
+  /**
+   * An incoming message from Twilio (e.g. its WhatsApp sandbox). Checked with
+   * Twilio's signature, then handled exactly like a Meta webhook message for
+   * the shop connected to that Twilio number.
+   */
+  async handleTwilioWebhook(input: {
+    params: TwilioInboundParams & Record<string, unknown>;
+    signature: string | undefined;
+    url: string;
+  }): Promise<void> {
+    const authToken = this.config.TWILIO_AUTH_TOKEN;
+    if (authToken === undefined || authToken.length === 0) {
+      throw new ServiceUnavailableException('TWILIO_AUTH_TOKEN is not configured.');
+    }
+    if (
+      !verifyTwilioSignature({
+        authToken,
+        url: input.url,
+        params: input.params,
+        signature: input.signature,
+      })
+    ) {
+      this.logger.warn({ url: input.url }, 'Invalid Twilio signature');
+      throw new BadRequestException('Invalid Twilio signature.');
+    }
+
+    const { params } = input;
+    const to = params.To ?? '';
+    const from = params.WaId ?? params.From ?? '';
+    const sid = params.MessageSid;
+    if (to === '' || from === '' || sid === undefined || sid === '') return;
+
+    const phoneNumberId = twilioNumberId(to);
+    const business = await this.prisma.business.findUnique({
+      where: { whatsappPhoneNumberId: phoneNumberId },
+    });
+    if (business === null) {
+      this.logger.warn(
+        { phoneNumberId },
+        'No shop is using this Twilio WhatsApp number',
+      );
+      return;
+    }
+
+    const latitude = Number(params.Latitude);
+    const longitude = Number(params.Longitude);
+    const isLocation =
+      params.Latitude !== undefined &&
+      params.Longitude !== undefined &&
+      Number.isFinite(latitude) &&
+      Number.isFinite(longitude);
+    const body = params.Body ?? '';
+    const message: InboundMessage = isLocation
+      ? {
+          from: normalizeWhatsAppPhone(from),
+          id: sid,
+          type: 'location',
+          location: {
+            latitude,
+            longitude,
+            ...(params.Label ? { name: params.Label } : {}),
+            ...(params.Address ? { address: params.Address } : {}),
+          },
+        }
+      : {
+          from: normalizeWhatsAppPhone(from),
+          id: sid,
+          type: body.length > 0 ? 'text' : 'unsupported',
+          ...(body.length > 0 ? { text: { body } } : {}),
+        };
+
+    await this.ingestInboundMessage({
+      businessId: business.id,
+      phoneNumberId,
+      message,
+      ...(params.ProfileName ? { contactName: params.ProfileName } : {}),
+      rawPayload: {
+        ...message,
+        provider: 'twilio',
+      } as unknown as Prisma.InputJsonValue,
+    });
+  }
+
+  /**
+   * An incoming message from the Vonage Messages API (e.g. its WhatsApp
+   * sandbox). Our webhook URL carries a secret ?token= that only Vonage has.
+   */
+  async handleVonageWebhook(input: {
+    payload: VonageInboundMessage;
+    token: unknown;
+  }): Promise<void> {
+    if ((this.config.VONAGE_WEBHOOK_TOKEN ?? '') === '') {
+      throw new ServiceUnavailableException(
+        'VONAGE_WEBHOOK_TOKEN is not configured.',
+      );
+    }
+    if (!vonageTokenMatches(this.config.VONAGE_WEBHOOK_TOKEN, input.token)) {
+      this.logger.warn('Invalid Vonage webhook token');
+      throw new BadRequestException('Invalid Vonage webhook token.');
+    }
+
+    const { payload } = input;
+    if (payload.channel !== undefined && payload.channel !== 'whatsapp') return;
+    const to = payload.to ?? '';
+    const from = payload.from ?? '';
+    const id = payload.message_uuid;
+    if (to === '' || from === '' || id === undefined || id === '') return;
+
+    const phoneNumberId = vonageNumberId(to);
+    const business = await this.prisma.business.findUnique({
+      where: { whatsappPhoneNumberId: phoneNumberId },
+    });
+    if (business === null) {
+      this.logger.warn(
+        { phoneNumberId },
+        'No shop is using this Vonage WhatsApp number',
+      );
+      return;
+    }
+
+    const loc = payload.location;
+    const latitude = Number(loc?.lat ?? loc?.latitude);
+    const longitude = Number(loc?.long ?? loc?.longitude);
+    const text = payload.text ?? '';
+    const message: InboundMessage =
+      payload.message_type === 'location' &&
+      Number.isFinite(latitude) &&
+      Number.isFinite(longitude)
+        ? {
+            from: normalizeWhatsAppPhone(from),
+            id,
+            type: 'location',
+            location: {
+              latitude,
+              longitude,
+              ...(loc?.name ? { name: loc.name } : {}),
+              ...(loc?.address ? { address: loc.address } : {}),
+            },
+          }
+        : {
+            from: normalizeWhatsAppPhone(from),
+            id,
+            type: text.length > 0 ? 'text' : 'unsupported',
+            ...(text.length > 0 ? { text: { body: text } } : {}),
+          };
+
+    await this.ingestInboundMessage({
+      businessId: business.id,
+      phoneNumberId,
+      message,
+      ...(payload.profile?.name ? { contactName: payload.profile.name } : {}),
+      rawPayload: {
+        ...message,
+        provider: 'vonage',
+      } as unknown as Prisma.InputJsonValue,
+    });
+  }
+
+  /** Vonage delivery status callbacks: only the token is checked. */
+  assertVonageToken(token: unknown): void {
+    if (!vonageTokenMatches(this.config.VONAGE_WEBHOOK_TOKEN, token)) {
+      throw new BadRequestException('Invalid Vonage webhook token.');
     }
   }
 
@@ -313,10 +488,7 @@ export class WhatsAppService {
     const body =
       'This shop is temporarily unavailable. Please try again later.';
 
-    if (
-      this.config.WHATSAPP_ACCESS_TOKEN === undefined ||
-      this.config.WHATSAPP_ACCESS_TOKEN.length === 0
-    ) {
+    if (!this.client.canSend(input.phoneNumberId)) {
       return;
     }
 

@@ -52,7 +52,10 @@ describe('PaymentsService charge safety', () => {
         { provide: PrismaService, useValue: prisma },
         { provide: InventoryService, useValue: inventory },
         { provide: ModemClient, useValue: modem },
-        { provide: WhatsAppClient, useValue: { sendText: jest.fn() } },
+        {
+          provide: WhatsAppClient,
+          useValue: { sendText: jest.fn(), canSend: jest.fn(() => false) },
+        },
         {
           provide: SubscriptionsService,
           useValue: { handleWebhookPayload: jest.fn() },

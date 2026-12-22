@@ -36,6 +36,7 @@ describe('PaymentsService.expireDuePayments', () => {
 
   const whatsapp = {
     sendText: jest.fn(),
+    canSend: jest.fn(() => false),
   };
 
   const subscriptions = { handleWebhookPayload: jest.fn() };

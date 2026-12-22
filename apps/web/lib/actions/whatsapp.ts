@@ -60,6 +60,18 @@ export async function requestWhatsAppCode(
   });
 }
 
+export async function startSandbox(
+  businessId: string,
+): Promise<WhatsAppActionState> {
+  return run(businessId, '/sandbox', { method: 'POST' });
+}
+
+export async function stopSandbox(
+  businessId: string,
+): Promise<WhatsAppActionState> {
+  return run(businessId, '/sandbox', { method: 'DELETE' });
+}
+
 export async function verifyWhatsAppCode(
   businessId: string,
   _prev: WhatsAppActionState,

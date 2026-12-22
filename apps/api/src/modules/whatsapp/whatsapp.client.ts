@@ -6,6 +6,10 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { APP_CONFIG, type AppConfig } from '../../common/config';
+import { isTwilioNumberId } from './twilio';
+import { TwilioWhatsAppClient } from './twilio.client';
+import { isVonageNumberId } from './vonage';
+import { VonageWhatsAppClient } from './vonage.client';
 
 export interface SendTextInput {
   phoneNumberId: string;
@@ -21,9 +25,28 @@ export interface SendTextResult {
 export class WhatsAppClient {
   private readonly logger = new Logger(WhatsAppClient.name);
 
-  constructor(@Inject(APP_CONFIG) private readonly config: AppConfig) {}
+  constructor(
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly twilio: TwilioWhatsAppClient,
+    private readonly vonage: VonageWhatsAppClient,
+  ) {}
+
+  /** Whether a message can be sent from this shop number id right now. */
+  canSend(phoneNumberId: string): boolean {
+    if (isTwilioNumberId(phoneNumberId)) return this.twilio.isConfigured();
+    if (isVonageNumberId(phoneNumberId)) return this.vonage.isConfigured();
+    return (this.config.WHATSAPP_ACCESS_TOKEN ?? '') !== '';
+  }
 
   async sendText(input: SendTextInput): Promise<SendTextResult> {
+    // Shops connected through Twilio or Vonage (e.g. their WhatsApp sandboxes).
+    if (isTwilioNumberId(input.phoneNumberId)) {
+      return this.twilio.send(input);
+    }
+    if (isVonageNumberId(input.phoneNumberId)) {
+      return this.vonage.send(input);
+    }
+
     const token = this.config.WHATSAPP_ACCESS_TOKEN;
     if (token === undefined || token.length === 0) {
       throw new ServiceUnavailableException(

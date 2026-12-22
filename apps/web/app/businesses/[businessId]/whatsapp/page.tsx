@@ -1,5 +1,10 @@
 import { PageHeader } from '@/components/dashboard/PageHeader';
 import { WhatsAppConnectForms } from '@/components/whatsapp/WhatsAppConnectForms';
+import {
+  SandboxButton,
+  formatSandboxNumber,
+  sandboxProviderName,
+} from '@/components/whatsapp/SandboxPanel';
 import { apiFetch } from '@/lib/api';
 import type { WhatsAppConnection } from '@/lib/types';
 
@@ -31,6 +36,8 @@ export default async function WhatsAppPage({ params }: PageProps) {
     `/businesses/${businessId}/whatsapp`,
   );
   const connected = connection.status === 'CONNECTED';
+  const sandbox = connection.sandbox;
+  const providerName = sandboxProviderName(sandbox.provider);
 
   return (
     <div>
@@ -53,7 +60,9 @@ export default async function WhatsAppPage({ params }: PageProps) {
                 connected ? 'products-status--approved' : 'products-status--draft'
               }`}
             >
-              {connected
+              {sandbox.inUse
+                ? 'Sandbox'
+                : connected
                 ? 'Connected'
                 : connection.status === 'CODE_SENT'
                   ? 'Code sent'
@@ -62,7 +71,42 @@ export default async function WhatsAppPage({ params }: PageProps) {
           </div>
 
           <div className="admin-panel__body">
-            {connected ? (
+            {sandbox.inUse ? (
+              <div className="admin-summary">
+                <div>
+                  <p className="admin-summary__label">Connected through</p>
+                  <p className="admin-summary__value">
+                    {providerName}’s WhatsApp sandbox (testing)
+                  </p>
+                </div>
+                <div>
+                  <p className="admin-summary__label">Number customers message</p>
+                  <p className="admin-summary__value">
+                    {formatSandboxNumber(sandbox.number)}
+                  </p>
+                </div>
+                <div>
+                  <p className="admin-summary__label">Connected on</p>
+                  <p className="admin-summary__value">
+                    {formatDate(connection.connectedAt)}
+                  </p>
+                </div>
+                <p className="admin-muted whatsapp-connect__full">
+                  To chat with your shop, a customer first sends the sandbox
+                  join message shown in your {providerName} dashboard to{' '}
+                  {formatSandboxNumber(sandbox.number)} on WhatsApp. After that
+                  your AI assistant replies, and chats, orders and bookings
+                  appear here as usual.
+                </p>
+                <div className="whatsapp-connect__full">
+                  <SandboxButton
+                    businessId={businessId}
+                    inUse
+                    provider={sandbox.provider}
+                  />
+                </div>
+              </div>
+            ) : connected ? (
               <div className="admin-summary">
                 <div>
                   <p className="admin-summary__label">Shop number</p>
@@ -112,6 +156,30 @@ export default async function WhatsAppPage({ params }: PageProps) {
             )}
           </div>
         </section>
+
+        {!connected && sandbox.available ? (
+          <section className="admin-panel">
+            <div className="admin-panel__head">
+              <h2 className="admin-panel__title">
+                Test with {providerName}’s WhatsApp sandbox
+              </h2>
+            </div>
+            <div className="admin-panel__body">
+              <p className="admin-muted whatsapp-connect__intro">
+                While your own number waits for Meta, your shop can answer on
+                {` ${providerName}’s`} shared test number,{' '}
+                {formatSandboxNumber(sandbox.number)}. Customers send the
+                sandbox join message once, then chat with your AI assistant as
+                normal. Only one shop can use the sandbox at a time.
+              </p>
+              <SandboxButton
+                businessId={businessId}
+                inUse={false}
+                provider={sandbox.provider}
+              />
+            </div>
+          </section>
+        ) : null}
       </div>
     </div>
   );

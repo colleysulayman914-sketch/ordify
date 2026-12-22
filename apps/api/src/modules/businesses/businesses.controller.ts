@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
@@ -92,6 +93,21 @@ export class BusinessesController {
     @Body() dto: RequestWhatsAppCodeDto,
   ) {
     return this.whatsapp.requestCode(businessId, dto.method);
+  }
+
+  @Post(':businessId/whatsapp/sandbox')
+  @HttpCode(200)
+  @UseGuards(RolesGuard)
+  @Roles(BusinessRole.OWNER)
+  useSandbox(@Param('businessId', ParseUUIDPipe) businessId: string) {
+    return this.whatsapp.useSandbox(businessId);
+  }
+
+  @Delete(':businessId/whatsapp/sandbox')
+  @UseGuards(RolesGuard)
+  @Roles(BusinessRole.OWNER)
+  stopSandbox(@Param('businessId', ParseUUIDPipe) businessId: string) {
+    return this.whatsapp.stopSandbox(businessId);
   }
 
   @Post(':businessId/whatsapp/verify-code')
