@@ -225,6 +225,9 @@ model Business {
   name                     String                   @db.VarChar(255)
   slug                     String                   @unique @db.VarChar(255)
   category                 BusinessCategory         @default(OTHER)
+  /// What the shop offers: at least one is on, and a shop can do both.
+  sellsProducts            Boolean                  @default(true) @map("sells_products")
+  offersServices           Boolean                  @default(false) @map("offers_services")
   /// How many customers a service business can serve at the same time (chairs, beds...).
   bookingCapacity          Int                      @default(1) @map("booking_capacity")
   /// Bookings are only confirmed once paid in full (held until then).

@@ -19,6 +19,9 @@ export type Business = {
   name: string;
   slug: string;
   category: string;
+  /** At least one is true; a shop can do both. */
+  sellsProducts: boolean;
+  offersServices: boolean;
   whatsappPhoneNumberId: string | null;
   /** Formatted for display, e.g. "+220 765 4321". */
   whatsappPhoneNumber: string | null;

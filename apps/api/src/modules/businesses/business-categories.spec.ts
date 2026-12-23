@@ -43,7 +43,36 @@ describe('business categories', () => {
         name: 'Mystery Co',
         category: BusinessCategory.OTHER,
       }),
-    ).toBe('You are chatting on behalf of Mystery Co.');
+    ).toBe(
+      'You are chatting on behalf of Mystery Co.\nThis shop sells products only; it does not take bookings.',
+    );
+  });
+
+  it('covers both for a pharmacy that also offers services', () => {
+    const context = businessPromptContext({
+      name: 'Kairaba Pharmacy',
+      category: BusinessCategory.PHARMACY,
+      sellsProducts: true,
+      offersServices: true,
+      bookingRequiresPayment: true,
+    });
+    expect(context).toContain('Never give medical advice');
+    expect(context).toContain('both sells products and offers services');
+    expect(context).toContain('check both searchProducts and listServices');
+    expect(context).toContain('This business takes appointments');
+    expect(context).toContain('must be paid in full before they are confirmed');
+  });
+
+  it('leaves out bookings or products the shop does not offer', () => {
+    const shop = { name: 'X', category: BusinessCategory.BARBER_SALON };
+    expect(businessPromptContext(shop)).toContain('services only');
+    const productsOnly = businessPromptContext({
+      ...shop,
+      sellsProducts: true,
+      offersServices: false,
+    });
+    expect(productsOnly).toContain('products only');
+    expect(productsOnly).not.toContain('bookAppointment');
   });
 
   it('appends the shop context after the shared rules', () => {

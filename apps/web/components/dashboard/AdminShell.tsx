@@ -9,19 +9,20 @@ import {
   type SidebarBusiness,
 } from '@/components/dashboard/Sidebar';
 import { Logo } from '@/components/marketing/Logo';
+import type { ShopOffering } from '@/lib/dashboard-nav';
 
 export function AdminShell({
   businessId,
   user,
   businesses,
-  serviceBusiness = false,
+  offering,
   children,
 }: {
   businessId: string;
   user: { name: string | null; email: string; avatarUrl: string | null };
   businesses: SidebarBusiness[] | null;
-  /** Shows Services and Bookings in the menu. */
-  serviceBusiness?: boolean;
+  /** Decides which of Products and Services are in the menu. */
+  offering: ShopOffering;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -36,7 +37,7 @@ export function AdminShell({
       <Sidebar
         businessId={businessId}
         businesses={businesses}
-        serviceBusiness={serviceBusiness}
+        offering={offering}
       />
 
       {mobileOpen && (
@@ -55,7 +56,7 @@ export function AdminShell({
         <SidebarMenu
           businessId={businessId}
           businesses={businesses}
-          serviceBusiness={serviceBusiness}
+          offering={offering}
         />
       </div>
 

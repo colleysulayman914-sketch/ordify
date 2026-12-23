@@ -10,6 +10,8 @@ import type { SubscriptionSummary, UserMe } from '@/lib/types';
 type PlatformBusiness = SidebarBusiness & {
   slug: string;
   category: string;
+  sellsProducts: boolean;
+  offersServices: boolean;
   createdAt: string;
   memberCount: number;
   productCount: number;
@@ -47,6 +49,10 @@ export default async function AllBusinessesPage() {
     <AdminShell
       businessId={shellBusinessId}
       businesses={businesses}
+      offering={{
+        sellsProducts: businesses[0]?.sellsProducts ?? true,
+        offersServices: businesses[0]?.offersServices ?? false,
+      }}
       user={{
         name: user.name,
         email: user.email,

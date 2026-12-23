@@ -114,6 +114,46 @@ describe('WhatsApp number onboarding (e2e)', () => {
     expect(res.body.category).toBe('SPA_WELLNESS');
   });
 
+  it('lets a pharmacy sell products and offer services', async () => {
+    const created = await request(app.getHttpServer())
+      .post('/v1/businesses')
+      .set(auth())
+      .send({
+        name: 'Kairaba Pharmacy',
+        slug: `kairaba-pharmacy-${Date.now()}`,
+        category: 'PHARMACY',
+        sellsProducts: true,
+        offersServices: true,
+        ...uniqueWhatsAppNumber(),
+      })
+      .expect(201);
+    const url = `/v1/businesses/${created.body.id as string}`;
+    const read = await request(app.getHttpServer())
+      .get(url)
+      .set(auth())
+      .expect(200);
+    expect(read.body).toMatchObject({
+      category: 'PHARMACY',
+      sellsProducts: true,
+      offersServices: true,
+    });
+
+    const changed = await request(app.getHttpServer())
+      .patch(url)
+      .set(auth())
+      .send({ offersServices: false })
+      .expect(200);
+    expect(changed.body).toMatchObject({
+      sellsProducts: true,
+      offersServices: false,
+    });
+    await request(app.getHttpServer())
+      .patch(url)
+      .set(auth())
+      .send({ sellsProducts: false })
+      .expect(400);
+  });
+
   it('rejects a second shop with the same number', async () => {
     const res = await request(app.getHttpServer())
       .post('/v1/businesses')
