@@ -5,8 +5,8 @@ import {
   createBusiness,
   type CreateBusinessState,
 } from '@/lib/actions/businesses';
+import { ShopTypeFields } from '@/components/businesses/ShopTypeFields';
 import { keepValuesOnSubmit } from '@/lib/forms';
-import { BUSINESS_CATEGORY_GROUPS } from '@/lib/business-categories';
 import {
   clearPendingBusinessName,
   readPendingBusinessName,
@@ -64,34 +64,7 @@ export function NewBusinessForm() {
             }}
           />
         </div>
-        <div>
-          <label className="label" htmlFor="category">
-            What kind of business is it?
-          </label>
-          <select
-            className="input"
-            id="category"
-            name="category"
-            required
-            defaultValue=""
-          >
-            <option value="" disabled>
-              Choose a category
-            </option>
-            {BUSINESS_CATEGORY_GROUPS.map((group) => (
-              <optgroup key={group.label} label={group.label}>
-                {group.options.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-          <p className="admin-muted whatsapp-connect__hint">
-            Helps your AI assistant talk to customers the right way.
-          </p>
-        </div>
+        <ShopTypeFields />
         <div>
           <label className="label" htmlFor="slug">
             Short link name

@@ -7,7 +7,10 @@ import {
 } from '../../generated/prisma/client';
 import { APP_CONFIG, type AppConfig } from '../../common/config';
 import { PrismaService } from '../../common/prisma';
-import { businessPromptContext } from '../businesses/business-categories';
+import {
+  businessOffering,
+  businessPromptContext,
+} from '../businesses/business-categories';
 import { profilePromptLines } from '../businesses/business-profile';
 import { customerPromptLines } from './customer-name';
 import { CommerceToolsService } from './ai.tools';
@@ -41,6 +44,8 @@ type PromptBusiness = {
 } & Partial<
   Pick<
     Business,
+    | 'sellsProducts'
+    | 'offersServices'
     | 'homeServiceEnabled'
     | 'bookingRequiresPayment'
     | 'description'
@@ -165,7 +170,7 @@ export class AiOrchestrator {
           profileName: conversation.customer?.name ?? null,
         }),
         messages,
-        tools: this.tools.definitions(),
+        tools: this.tools.definitions(businessOffering(conversation.business)),
         maxToolRounds: this.config.AI_MAX_TOOL_ROUNDS,
         executeTool: (name, args) =>
           this.tools.execute(name, args, {

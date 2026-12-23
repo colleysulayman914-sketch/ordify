@@ -1,10 +1,12 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import {
   BillingInterval,
+  BookingStatus,
   type Business,
   BusinessRole,
   PlatformRole,
@@ -17,9 +19,18 @@ import { PrismaService } from '../../common/prisma';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import type { CreateBusinessDto } from './dto/create-business.dto';
 import type { UpdateBusinessDto } from './dto/update-business.dto';
+import { type BusinessOffering, businessOffering } from './business-categories';
 import { profileUpdateData, toProfile } from './business-profile';
 import { NUMBER_TAKEN_MESSAGE } from './whatsapp-connection.service';
 import { formatWhatsAppPhone, parseWhatsAppPhone } from './whatsapp-phone';
+
+function assertOffersSomething(offering: BusinessOffering) {
+  if (!offering.sellsProducts && !offering.offersServices) {
+    throw new BadRequestException(
+      'Choose what your shop offers: products, services or both.',
+    );
+  }
+}
 
 @Injectable()
 export class BusinessesService {
@@ -29,6 +40,9 @@ export class BusinessesService {
   ) {}
 
   async create(userId: string, dto: CreateBusinessDto) {
+    const offering = businessOffering(dto);
+    assertOffersSomething(offering);
+
     const existing = await this.prisma.business.findUnique({
       where: { slug: dto.slug },
     });
@@ -57,6 +71,8 @@ export class BusinessesService {
             name: dto.name,
             slug: dto.slug,
             category: dto.category,
+            sellsProducts: offering.sellsProducts,
+            offersServices: offering.offersServices,
             whatsappCountryCode: phone.countryCode,
             whatsappPhoneNumber: phone.fullNumber,
           },
@@ -156,14 +172,50 @@ export class BusinessesService {
       throw new NotFoundException('Business not found.');
     }
 
+    const offering = {
+      sellsProducts: dto.sellsProducts ?? business.sellsProducts,
+      offersServices: dto.offersServices ?? business.offersServices,
+    };
+    // A new category on its own adds what that kind of shop usually offers.
+    if (dto.category !== undefined && dto.category !== business.category) {
+      const usual = businessOffering({ category: dto.category });
+      if (dto.sellsProducts === undefined && usual.sellsProducts) {
+        offering.sellsProducts = true;
+      }
+      if (dto.offersServices === undefined && usual.offersServices) {
+        offering.offersServices = true;
+      }
+    }
+    assertOffersSomething(offering);
+    if (business.offersServices && !offering.offersServices) {
+      await this.assertNoUpcomingBookings(businessId);
+    }
+
     return this.prisma.business.update({
       where: { id: businessId },
       data: {
         ...(dto.name !== undefined ? { name: dto.name } : {}),
         ...(dto.category !== undefined ? { category: dto.category } : {}),
+        ...offering,
         ...profileUpdateData(dto),
       },
     });
+  }
+
+  /** Turning services off hides Bookings, so none may still be coming up. */
+  private async assertNoUpcomingBookings(businessId: string) {
+    const upcoming = await this.prisma.booking.count({
+      where: {
+        businessId,
+        status: { not: BookingStatus.CANCELLED },
+        endsAt: { gt: new Date() },
+      },
+    });
+    if (upcoming > 0) {
+      throw new BadRequestException(
+        `You still have ${upcoming} upcoming ${upcoming === 1 ? 'booking' : 'bookings'}. Finish or cancel ${upcoming === 1 ? 'it' : 'them'} before turning services off.`,
+      );
+    }
   }
 
   private withSubscriptionSummary(
@@ -187,6 +239,8 @@ export class BusinessesService {
       name: business.name,
       slug: business.slug,
       category: business.category,
+      sellsProducts: business.sellsProducts,
+      offersServices: business.offersServices,
       whatsappPhoneNumberId: business.whatsappPhoneNumberId,
       whatsappPhoneNumber: formatWhatsAppPhone(
         business.whatsappCountryCode,

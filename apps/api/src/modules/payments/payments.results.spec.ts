@@ -53,7 +53,10 @@ describe('PaymentsService · payment results', () => {
     checkoutUrl: 'https://pay.wave.com/c/x',
     clientReference: 'bk-1',
     launchUrl: 'https://ordify.example/pay/pay-1',
-    expiresAt: new Date('2026-12-22T16:18:00Z'),
+    // Tomorrow, so the hold is still running whenever this test runs.
+    expiresAt: new Date(
+      `${new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10)}T16:18:00Z`,
+    ),
     business: { name: "Awa's Salon" },
     booking: null,
     order: null,

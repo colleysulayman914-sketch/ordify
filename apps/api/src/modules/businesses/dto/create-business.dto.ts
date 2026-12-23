@@ -1,5 +1,7 @@
 import {
+  IsBoolean,
   IsEnum,
+  IsOptional,
   IsString,
   Matches,
   MaxLength,
@@ -14,6 +16,15 @@ export class CreateBusinessDto {
 
   @IsEnum(BusinessCategory, { message: 'Choose a business category.' })
   category!: BusinessCategory;
+
+  /** Left out: decided by the category. A shop can do both. */
+  @IsOptional()
+  @IsBoolean()
+  sellsProducts?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  offersServices?: boolean;
 
   @IsString()
   @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, {

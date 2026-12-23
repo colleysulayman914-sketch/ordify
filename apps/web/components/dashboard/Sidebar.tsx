@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { DashboardNavIcon } from '@/components/icons/DashboardNavIcon';
 import { Logo } from '@/components/marketing/Logo';
-import { linksFor } from '@/lib/dashboard-nav';
+import { linksFor, type ShopOffering } from '@/lib/dashboard-nav';
 
 export type SidebarBusiness = {
   id: string;
@@ -14,11 +14,11 @@ export type SidebarBusiness = {
 export function SidebarMenu({
   businessId,
   businesses,
-  serviceBusiness = false,
+  offering,
 }: {
   businessId: string;
   businesses: SidebarBusiness[] | null;
-  serviceBusiness?: boolean;
+  offering: ShopOffering;
 }) {
   const pathname = usePathname();
   const base = `/businesses/${businessId}`;
@@ -29,7 +29,7 @@ export function SidebarMenu({
   return (
     <>
       <nav className="admin-sidebar__nav" aria-label="Business navigation">
-        {linksFor(serviceBusiness).map((link) => {
+        {linksFor(offering).map((link) => {
           const href = link.href === '' ? base : `${base}${link.href}`;
           const active =
             link.href === ''
@@ -88,11 +88,11 @@ export function SidebarMenu({
 export function Sidebar({
   businessId,
   businesses,
-  serviceBusiness = false,
+  offering,
 }: {
   businessId: string;
   businesses: SidebarBusiness[] | null;
-  serviceBusiness?: boolean;
+  offering: ShopOffering;
 }) {
   return (
     <aside className="admin-sidebar">
@@ -102,7 +102,7 @@ export function Sidebar({
       <SidebarMenu
         businessId={businessId}
         businesses={businesses}
-        serviceBusiness={serviceBusiness}
+        offering={offering}
       />
     </aside>
   );

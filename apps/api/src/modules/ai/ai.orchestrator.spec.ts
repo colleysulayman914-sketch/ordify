@@ -77,6 +77,12 @@ describe('AiOrchestrator', () => {
       businessId: 'b1',
       customerId: 'c1',
       status: ConversationStatus.ACTIVE,
+      business: {
+        name: 'Kairaba Pharmacy',
+        category: 'PHARMACY',
+        sellsProducts: true,
+        offersServices: true,
+      },
     });
     prisma.message.findMany.mockResolvedValue([
       {
@@ -95,6 +101,11 @@ describe('AiOrchestrator', () => {
     expect(result.skippedAi).toBe(false);
     expect(result.replyText).toBe('from-provider');
     expect(provider.runTurn).toHaveBeenCalled();
+    // Only the tools for what this shop offers.
+    expect(tools.definitions).toHaveBeenCalledWith({
+      sellsProducts: true,
+      offersServices: true,
+    });
   });
 
   it("gives the AI the shop's profile and how to address the customer", async () => {

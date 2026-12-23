@@ -1,6 +1,5 @@
 import { AdminShell } from '@/components/dashboard/AdminShell';
 import { apiFetch } from '@/lib/api';
-import { isServiceCategory } from '@/lib/business-categories';
 import type { SidebarBusiness } from '@/components/dashboard/Sidebar';
 import type { Business, UserMe } from '@/lib/types';
 
@@ -27,7 +26,10 @@ export default async function BusinessLayout({
     <AdminShell
       businessId={businessId}
       businesses={businesses}
-      serviceBusiness={isServiceCategory(business.category)}
+      offering={{
+        sellsProducts: business.sellsProducts,
+        offersServices: business.offersServices,
+      }}
       user={{
         name: user.name,
         email: user.email,

@@ -7,6 +7,7 @@ import {
   BookingsService,
   summarizeService,
 } from '../bookings/bookings.service';
+import type { BusinessOffering } from '../businesses/business-categories';
 import { CartService } from '../cart/cart.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { OrdersService } from '../orders/orders.service';
@@ -26,6 +27,27 @@ const UNAVAILABLE = {
     'That is not ready yet 🚧 Hang tight, we are still building it. Want help with products or your cart instead?',
 };
 
+/** Only given to the assistant when the shop sells products. */
+const PRODUCT_TOOLS = new Set<string>([
+  'searchProducts',
+  'getProductDetails',
+  'negotiatePrice',
+  'checkInventory',
+  'addToCart',
+  'updateCartQuantity',
+  'createOrder',
+] satisfies CommerceToolName[]);
+
+/**
+ * Only given to the assistant when the shop offers services. Looking up and
+ * cancelling existing bookings always works, like order status for products.
+ */
+const SERVICE_TOOLS = new Set<string>([
+  'listServices',
+  'checkAvailability',
+  'bookAppointment',
+] satisfies CommerceToolName[]);
+
 @Injectable()
 export class CommerceToolsService {
   constructor(
@@ -38,7 +60,18 @@ export class CommerceToolsService {
     private readonly bookings: BookingsService,
   ) {}
 
-  definitions(): ToolDefinition[] {
+  /** The tools for what this shop offers (everything when not given). */
+  definitions(
+    offering: BusinessOffering = { sellsProducts: true, offersServices: true },
+  ): ToolDefinition[] {
+    return this.allDefinitions().filter(
+      (tool) =>
+        (offering.sellsProducts || !PRODUCT_TOOLS.has(tool.name)) &&
+        (offering.offersServices || !SERVICE_TOOLS.has(tool.name)),
+    );
+  }
+
+  private allDefinitions(): ToolDefinition[] {
     return [
       {
         name: 'searchProducts',
@@ -161,7 +194,7 @@ export class CommerceToolsService {
       {
         name: 'listServices',
         description:
-          'List the bookable services (name, price in bututs, duration in minutes, availableAtHome) for service businesses such as barbers and salons. homeService lists the areas the shop visits customers in and the home visit fee for each area (bututs), or is null when the shop has no home visits.',
+          'List the bookable services (name, price in bututs, duration in minutes, availableAtHome). homeService lists the areas the shop visits customers in and the home visit fee for each area (bututs), or is null when the shop has no home visits.',
         parameters: { type: 'object', properties: {} },
       },
       {

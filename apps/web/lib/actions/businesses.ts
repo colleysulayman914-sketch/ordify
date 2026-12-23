@@ -5,6 +5,14 @@ import { redirect } from 'next/navigation';
 import { ApiError, apiFetch } from '../api';
 import type { Business } from '../types';
 
+function shopType(formData: FormData) {
+  return {
+    category: String(formData.get('category') ?? ''),
+    sellsProducts: formData.get('sellsProducts') === 'on',
+    offersServices: formData.get('offersServices') === 'on',
+  };
+}
+
 export type CreateBusinessState = { error: string | null };
 
 export async function createBusiness(
@@ -18,7 +26,7 @@ export async function createBusiness(
       body: JSON.stringify({
         name: String(formData.get('name')),
         slug: String(formData.get('slug')).toLowerCase().trim(),
-        category: String(formData.get('category') ?? ''),
+        ...shopType(formData),
         whatsappCountryCode: String(formData.get('whatsappCountryCode') ?? ''),
         whatsappPhoneNumber: String(formData.get('whatsappPhoneNumber') ?? ''),
       }),
@@ -78,31 +86,32 @@ export async function updateShopProfile(
   return { error: null, saved: true };
 }
 
-export type UpdateCategoryState = { error: string | null; saved: boolean };
+export type UpdateShopTypeState = { error: string | null; saved: boolean };
 
-export async function updateBusinessCategory(
+export async function updateShopType(
   businessId: string,
-  _prev: UpdateCategoryState,
+  _prev: UpdateShopTypeState,
   formData: FormData,
-): Promise<UpdateCategoryState> {
+): Promise<UpdateShopTypeState> {
   try {
     await apiFetch<Business>(`/businesses/${businessId}`, {
       method: 'PATCH',
-      body: JSON.stringify({ category: String(formData.get('category') ?? '') }),
+      body: JSON.stringify(shopType(formData)),
     });
   } catch (error) {
     if (error instanceof ApiError) {
       return {
         error:
           error.status === 403
-            ? 'Only the shop owner can change the category.'
+            ? 'Only the shop owner can change what the shop offers.'
             : error.message,
         saved: false,
       };
     }
     throw error;
   }
-  revalidatePath(`/businesses/${businessId}`);
+  // The layout too: the menu depends on what the shop offers.
+  revalidatePath(`/businesses/${businessId}`, 'layout');
   revalidatePath('/businesses/all');
   return { error: null, saved: true };
 }

@@ -1,7 +1,7 @@
 /** Mirrors the API's BusinessCategory enum (apps/api/prisma/schema.prisma). */
 export const BUSINESS_CATEGORY_GROUPS = [
   {
-    label: 'Sell products',
+    label: 'Mostly products',
     options: [
       { value: 'GROCERIES', label: 'Groceries & food' },
       { value: 'RESTAURANT', label: 'Restaurant & takeaway' },
@@ -13,7 +13,7 @@ export const BUSINESS_CATEGORY_GROUPS = [
     ],
   },
   {
-    label: 'Offer services',
+    label: 'Mostly services',
     options: [
       { value: 'BARBER_SALON', label: 'Barber shop & salon' },
       { value: 'SPA_WELLNESS', label: 'Spa & wellness' },
@@ -46,7 +46,7 @@ const SERVICE_CATEGORIES = new Set<string>(
   BUSINESS_CATEGORY_GROUPS[1].options.map((option) => option.value),
 );
 
-/** Barbers, salons, tailors...: they get Services and Bookings. */
+/** Barbers, salons, tailors...: they usually offer services. */
 export function isServiceCategory(category: string | null | undefined) {
   return category !== null && category !== undefined && SERVICE_CATEGORIES.has(category);
 }

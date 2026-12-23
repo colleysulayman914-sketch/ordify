@@ -1,10 +1,16 @@
 import Link from 'next/link';
 import { PageHeader } from '@/components/dashboard/PageHeader';
 import { SubscriptionBanner } from '@/components/dashboard/SubscriptionBanner';
-import { BusinessCategoryForm } from '@/components/businesses/BusinessCategoryForm';
+import { ShopTypeForm } from '@/components/businesses/ShopTypeForm';
 import { profileCompleteness } from '@/lib/shop-profile';
 import { apiFetch } from '@/lib/api';
-import type { Business, Category, ProductListResponse } from '@/lib/types';
+import type {
+  BookingRow,
+  Business,
+  Category,
+  ProductListResponse,
+  Service,
+} from '@/lib/types';
 
 type PageProps = {
   params: Promise<{ businessId: string }>;
@@ -18,25 +24,50 @@ export default async function BusinessHomePage({ params }: PageProps) {
   let categoryCount = 0;
   let lowStock = 0;
   let soldTotal = 0;
+  let serviceCount = 0;
+  let upcomingBookings = 0;
+  let awaitingPayment = 0;
 
   if (business.subscription?.active) {
     try {
-      const [products, categories] = await Promise.all([
-        apiFetch<ProductListResponse>(
-          `/businesses/${businessId}/products?page=1&pageSize=1`,
-        ),
-        apiFetch<Category[]>(`/businesses/${businessId}/categories`),
+      const [products, categories, services, bookings] = await Promise.all([
+        business.sellsProducts
+          ? apiFetch<ProductListResponse>(
+              `/businesses/${businessId}/products?page=1&pageSize=1`,
+            )
+          : null,
+        business.sellsProducts
+          ? apiFetch<Category[]>(`/businesses/${businessId}/categories`)
+          : [],
+        business.offersServices
+          ? apiFetch<Service[]>(`/businesses/${businessId}/services`)
+          : [],
+        business.offersServices
+          ? apiFetch<BookingRow[]>(`/businesses/${businessId}/bookings`)
+          : [],
       ]);
-      productCount = products.total;
+      if (products !== null) {
+        productCount = products.total;
+        lowStock = products.summary.lowStockCount;
+        soldTotal = products.summary.soldTotal;
+      }
       categoryCount = categories.length;
-      lowStock = products.summary.lowStockCount;
-      soldTotal = products.summary.soldTotal;
+      serviceCount = services.length;
+      const now = Date.now();
+      const upcoming = bookings.filter(
+        (booking) =>
+          booking.status !== 'CANCELLED' && Date.parse(booking.endsAt) > now,
+      );
+      upcomingBookings = upcoming.length;
+      awaitingPayment = upcoming.filter(
+        (booking) => booking.status === 'PENDING_PAYMENT',
+      ).length;
     } catch {
       /* subscription may still be resolving */
     }
   }
 
-  const tiles = [
+  const productTiles = [
     {
       href: 'products',
       label: 'Products',
@@ -57,6 +88,70 @@ export default async function BusinessHomePage({ params }: PageProps) {
       value: soldTotal.toLocaleString(),
       note: 'Since you opened',
       attention: false,
+    },
+  ];
+  const serviceTiles = [
+    {
+      href: 'services',
+      label: 'Services',
+      value: serviceCount.toLocaleString(),
+      note: serviceCount === 0 ? 'Add what customers can book' : 'Customers can book these',
+      attention: false,
+    },
+    {
+      href: 'bookings',
+      label: 'Upcoming bookings',
+      value: upcomingBookings.toLocaleString(),
+      note:
+        awaitingPayment === 0
+          ? 'From today on'
+          : `${awaitingPayment} waiting for payment`,
+      attention: false,
+    },
+  ];
+  const tiles = [
+    ...(business.sellsProducts ? productTiles : []),
+    ...(business.offersServices ? serviceTiles : []),
+  ];
+
+  const tasks = [
+    {
+      href: 'inbox',
+      label: 'Reply to customers',
+      note: 'Chats that need a person come first',
+    },
+    ...(business.sellsProducts
+      ? [
+          {
+            href: 'products',
+            label: 'Add or edit products',
+            note: 'Prices, last prices and photos',
+          },
+          {
+            href: 'inventory',
+            label: 'Update stock',
+            note: 'So Ordify never sells what you don’t have',
+          },
+        ]
+      : []),
+    ...(business.offersServices
+      ? [
+          {
+            href: 'services',
+            label: 'Add or edit services',
+            note: 'Prices and how long each one takes',
+          },
+          {
+            href: 'bookings',
+            label: 'See bookings and set hours',
+            note: 'Customers can only book when you’re open',
+          },
+        ]
+      : []),
+    {
+      href: 'subscription',
+      label: 'Plan and billing',
+      note: 'Your trial and payments',
     },
   ];
 
@@ -99,13 +194,6 @@ export default async function BusinessHomePage({ params }: PageProps) {
                 <p className="admin-summary__value">{business.slug}</p>
               </div>
               <div>
-                <p className="admin-summary__label">Category</p>
-                <BusinessCategoryForm
-                  businessId={businessId}
-                  category={business.category}
-                />
-              </div>
-              <div>
                 <p className="admin-summary__label">WhatsApp</p>
                 <p className="admin-summary__value">
                   {business.whatsappPhoneNumberId?.startsWith('vonage:') ? (
@@ -143,6 +231,14 @@ export default async function BusinessHomePage({ params }: PageProps) {
                     : 'Inactive'}
                 </p>
               </div>
+              <div className="admin-summary__wide">
+                <ShopTypeForm
+                  businessId={businessId}
+                  category={business.category}
+                  sellsProducts={business.sellsProducts}
+                  offersServices={business.offersServices}
+                />
+              </div>
             </div>
           </div>
 
@@ -151,28 +247,7 @@ export default async function BusinessHomePage({ params }: PageProps) {
               <h2 className="admin-panel__title">Common tasks</h2>
             </div>
             <ul className="admin-list">
-              {[
-                {
-                  href: 'inbox',
-                  label: 'Reply to customers',
-                  note: 'Chats that need a person come first',
-                },
-                {
-                  href: 'products',
-                  label: 'Add or edit products',
-                  note: 'Prices, last prices and photos',
-                },
-                {
-                  href: 'inventory',
-                  label: 'Update stock',
-                  note: 'So Ordify never sells what you don’t have',
-                },
-                {
-                  href: 'subscription',
-                  label: 'Plan and billing',
-                  note: 'Your trial and payments',
-                },
-              ].map((item) => (
+              {tasks.map((item) => (
                 <li key={item.href}>
                   <Link
                     href={`/businesses/${businessId}/${item.href}`}

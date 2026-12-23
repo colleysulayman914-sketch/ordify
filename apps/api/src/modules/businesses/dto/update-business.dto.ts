@@ -2,6 +2,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsEnum,
   IsOptional,
   IsString,
@@ -42,6 +43,14 @@ export class UpdateBusinessDto {
   @IsOptional()
   @IsEnum(BusinessCategory, { message: 'Choose a business category.' })
   category?: BusinessCategory;
+
+  @IsOptional()
+  @IsBoolean()
+  sellsProducts?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  offersServices?: boolean;
 
   @IsOptional()
   @IsString()

@@ -1488,7 +1488,7 @@ a.admin-sidebar__section-link:hover,
   }
 
   .admin-stat-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
     gap: 30px;
   }
 
@@ -1613,16 +1613,45 @@ a.admin-sidebar__section-link:hover,
   flex: 0 0 88px;
 }
 
-.business-category-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+.admin-summary__wide {
+  grid-column: 1 / -1;
 }
 
-.business-category-form .input {
-  flex: 1 1 180px;
+.shop-type-form {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+}
+
+.shop-type-form > div,
+.shop-type-form > fieldset {
+  width: 100%;
+}
+
+.shop-offering {
+  border: 0;
+  margin: 0;
+  padding: 0;
   min-width: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.shop-offering__option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.shop-offering__option input {
+  margin-top: 3px;
+}
+
+.shop-offering__option > span {
+  display: grid;
+  gap: 2px;
 }
 
 .products-table__last-price {

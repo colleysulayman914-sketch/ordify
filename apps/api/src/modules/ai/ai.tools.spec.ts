@@ -72,6 +72,34 @@ describe('CommerceToolsService', () => {
     service = module.get(CommerceToolsService);
   });
 
+  it('only offers the tools for what the shop does', () => {
+    const names = (sellsProducts: boolean, offersServices: boolean) =>
+      service
+        .definitions({ sellsProducts, offersServices })
+        .map((tool) => tool.name);
+
+    const both = names(true, true);
+    expect(both).toEqual(service.definitions().map((tool) => tool.name));
+    expect(both).toEqual(
+      expect.arrayContaining(['createOrder', 'bookAppointment']),
+    );
+    expect(names(true, false)).toContain('createOrder');
+    expect(names(true, false)).not.toContain('bookAppointment');
+    expect(names(false, true)).toContain('bookAppointment');
+    expect(names(false, true)).not.toContain('createOrder');
+    // Existing orders and bookings can always be looked up.
+    for (const list of [names(true, false), names(false, true)]) {
+      expect(list).toEqual(
+        expect.arrayContaining([
+          'getOrderStatus',
+          'getMyBookings',
+          'cancelBooking',
+          'requestHumanSupport',
+        ]),
+      );
+    }
+  });
+
   it('scopes searchProducts to businessId from context', async () => {
     products.search.mockResolvedValue([]);
     await service.execute('searchProducts', { query: 'tea' }, ctx);
